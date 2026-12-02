@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ShopAgent — dark-only design system.
+   Source of truth: plan §17. The app is a work surface, so body copy is
+   --text-muted (7.1:1 on --bg) and --text-subtle is reserved for meta only. */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-signal: var(--signal);
+  --color-subtle: var(--text-subtle);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+}
+
+:root {
+  --bg: #08080a;
+  --surface: #0e0e11;
+  --elevated: #141418;
+
+  --background: var(--bg);
+  --foreground: #f5f5f7;
+
+  --card: var(--surface);
+  --card-foreground: #f5f5f7;
+  --popover: var(--elevated);
+  --popover-foreground: #f5f5f7;
+
+  /* White pill CTAs, as in the references. */
+  --primary: #f5f5f7;
+  --primary-foreground: #08080a;
+  --secondary: var(--elevated);
+  --secondary-foreground: #f5f5f7;
+
+  --muted: var(--elevated);
+  --muted-foreground: #a1a1a6;
+  --accent: #1a1a1f;
+  --accent-foreground: #f5f5f7;
+
+  --destructive: #ff6b6b;
+  --destructive-foreground: #08080a;
+
+  --text-subtle: #7a7a82;
+  --signal: #c8ff4d;
+
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --input: rgba(255, 255, 255, 0.1);
+  --ring: #c8ff4d;
+
+  --radius: 14px;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply font-sans;
+    background: var(--bg);
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  ::selection {
+    background: var(--signal);
+    color: #08080a;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+
+  /* Display type: oversized and light, marketing surfaces only. */
+  .display {
+    font-weight: 300;
+    letter-spacing: -0.03em;
+    line-height: 0.98;
+  }
+
+  .hairline {
+    border-color: var(--border);
+  }
+
+  /* Fine dot grid used behind hero and section breaks. */
+  .dot-grid {
+    background-image: radial-gradient(
+      rgba(255, 255, 255, 0.09) 1px,
+      transparent 1px
+    );
+    background-size: 22px 22px;
+  }
+
+  .glass {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.035) 0%,
+      rgba(255, 255, 255, 0.012) 100%
+    );
+    border: 1px solid var(--border);
+    backdrop-filter: blur(14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

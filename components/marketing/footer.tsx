@@ -21,7 +21,7 @@ export function FinalCta() {
           <Button
             size="lg"
             className="h-12 rounded-full px-6 text-[15px] font-medium"
-            render={<Link href="/signup" />}
+            render={<Link href="/sign-up" />}
           >
             Create your account
             <ArrowRight className="ml-1.5 size-4" aria-hidden />
@@ -55,8 +55,8 @@ export function SiteFooter() {
         <FooterCol
           title="Account"
           links={[
-            { label: "Sign in", href: "/login" },
-            { label: "Create account", href: "/signup" },
+            { label: "Sign in", href: "/sign-in" },
+            { label: "Create account", href: "/sign-up" },
             { label: "Billing", href: "/billing" },
           ]}
         />

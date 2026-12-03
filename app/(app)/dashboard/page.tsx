@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "convex/react";
 import { ArrowUp, Sparkles } from "lucide-react";
@@ -15,10 +16,23 @@ const suggestions = [
 export default function DashboardPage() {
   const router = useRouter();
   const createConversation = useMutation(api.conversations.create);
+  const [prompt, setPrompt] = useState("");
+  const [pending, setPending] = useState(false);
 
   async function start(title: string) {
-    const id = await createConversation({ title: title.slice(0, 120) });
-    router.push(`/chat/${id}`);
+    if (pending || !title.trim()) return;
+    setPending(true);
+    try {
+      const id = await createConversation({ title: title.trim().slice(0, 120) });
+      router.push(`/chat/${id}`);
+    } catch {
+      setPending(false);
+    }
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void start(prompt);
   }
 
   return (
@@ -37,31 +51,27 @@ export default function DashboardPage() {
           can watch, and stops for you at logins.
         </p>
 
-        <div className="mt-8 flex items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.03] py-1.5 pr-1.5 pl-4">
+        <form
+          onSubmit={onSubmit}
+          className="mt-8 flex items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.03] py-1.5 pr-1.5 pl-4 focus-within:border-white/20"
+        >
           <input
             aria-label="Describe what you want to buy"
             placeholder="Wireless headphones under ₹2,000…"
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
             className="h-9 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-subtle"
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && event.currentTarget.value.trim()) {
-                void start(event.currentTarget.value.trim());
-              }
-            }}
           />
           <Button
+            type="submit"
             size="icon"
+            disabled={pending || !prompt.trim()}
             className="size-9 rounded-full"
             aria-label="Start a run"
-            onClick={(event) => {
-              const input = event.currentTarget.parentElement?.querySelector(
-                "input"
-              );
-              if (input?.value.trim()) void start(input.value.trim());
-            }}
           >
             <ArrowUp className="size-4" aria-hidden />
           </Button>
-        </div>
+        </form>
 
         <div className="mt-6">
           <p className="text-[11.5px] tracking-[0.12em] text-subtle uppercase">
@@ -72,8 +82,9 @@ export default function DashboardPage() {
               <button
                 key={suggestion}
                 type="button"
+                disabled={pending}
                 onClick={() => void start(suggestion)}
-                className="group flex items-center justify-between gap-3 rounded-[10px] border border-white/[0.06] bg-white/[0.015] px-4 py-3 text-left text-[13.5px] text-muted-foreground transition-colors hover:border-white/12 hover:text-foreground"
+                className="group flex items-center justify-between gap-3 rounded-[10px] border border-white/[0.06] bg-white/[0.015] px-4 py-3 text-left text-[13.5px] text-muted-foreground transition-colors hover:border-white/12 hover:text-foreground disabled:opacity-60"
               >
                 {suggestion}
                 <ArrowUp

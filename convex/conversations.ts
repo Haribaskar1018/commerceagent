@@ -1,23 +1,17 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-
-async function requireUser(ctx: Parameters<typeof getAuthUserId>[0]) {
-  const userId = await getAuthUserId(ctx);
-  if (!userId) throw new Error("Not signed in");
-  return userId;
-}
+import { getCurrentUser, requireUser } from "./lib/auth";
 
 /** The signed-in user's conversations, most recently active first. */
 export const list = query({
   args: { includeArchived: v.optional(v.boolean()) },
   handler: async (ctx, { includeArchived }) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) return [];
+    const user = await getCurrentUser(ctx);
+    if (!user) return [];
 
     const rows = await ctx.db
       .query("conversations")
-      .withIndex("by_user_last_message", (q) => q.eq("userId", userId))
+      .withIndex("by_user_last_message", (q) => q.eq("userId", user._id))
       .order("desc")
       .take(100);
 
@@ -28,12 +22,12 @@ export const list = query({
 export const get = query({
   args: { conversationId: v.id("conversations") },
   handler: async (ctx, { conversationId }) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) return null;
+    const user = await getCurrentUser(ctx);
+    if (!user) return null;
 
     const conversation = await ctx.db.get(conversationId);
     // Ownership check: never leak another user's row.
-    if (!conversation || conversation.userId !== userId) return null;
+    if (!conversation || conversation.userId !== user._id) return null;
     return conversation;
   },
 });
@@ -41,10 +35,10 @@ export const get = query({
 export const create = mutation({
   args: { title: v.optional(v.string()) },
   handler: async (ctx, { title }) => {
-    const userId = await requireUser(ctx);
+    const user = await requireUser(ctx);
     const now = Date.now();
     return await ctx.db.insert("conversations", {
-      userId,
+      userId: user._id,
       title: (title ?? "New conversation").slice(0, 120),
       lastMessageAt: now,
       archived: false,
@@ -55,9 +49,9 @@ export const create = mutation({
 export const rename = mutation({
   args: { conversationId: v.id("conversations"), title: v.string() },
   handler: async (ctx, { conversationId, title }) => {
-    const userId = await requireUser(ctx);
+    const user = await requireUser(ctx);
     const conversation = await ctx.db.get(conversationId);
-    if (!conversation || conversation.userId !== userId) {
+    if (!conversation || conversation.userId !== user._id) {
       throw new Error("Conversation not found");
     }
 
@@ -70,9 +64,9 @@ export const rename = mutation({
 export const setArchived = mutation({
   args: { conversationId: v.id("conversations"), archived: v.boolean() },
   handler: async (ctx, { conversationId, archived }) => {
-    const userId = await requireUser(ctx);
+    const user = await requireUser(ctx);
     const conversation = await ctx.db.get(conversationId);
-    if (!conversation || conversation.userId !== userId) {
+    if (!conversation || conversation.userId !== user._id) {
       throw new Error("Conversation not found");
     }
     await ctx.db.patch(conversationId, { archived });
@@ -82,9 +76,9 @@ export const setArchived = mutation({
 export const remove = mutation({
   args: { conversationId: v.id("conversations") },
   handler: async (ctx, { conversationId }) => {
-    const userId = await requireUser(ctx);
+    const user = await requireUser(ctx);
     const conversation = await ctx.db.get(conversationId);
-    if (!conversation || conversation.userId !== userId) {
+    if (!conversation || conversation.userId !== user._id) {
       throw new Error("Conversation not found");
     }
 

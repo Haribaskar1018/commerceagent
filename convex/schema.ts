@@ -1,9 +1,11 @@
 import { defineSchema, defineTable } from "convex/server";
-import { authTables } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 
 /**
  * ShopAgent schema. Mirrors plan §5.
+ *
+ * Identity comes from Clerk. `users.clerkId` is Clerk's stable `subject`, not
+ * an email address: emails change, subjects do not.
  *
  * Rules that shape this file:
  * - `usageEvents` is the ledger; `users.runsRemaining` is a cached projection
@@ -12,30 +14,22 @@ import { v } from "convex/values";
  * - Every table with `userId` is checked for ownership in every function.
  */
 const schema = defineSchema({
-  ...authTables,
-
-  // Override the auth `users` table to carry product fields alongside the
-  // fields Convex Auth requires. Keep the auth fields exactly as declared by
-  // authTables, or sign-in breaks.
   users: defineTable({
+    clerkId: v.string(),
+    email: v.optional(v.string()),
     name: v.optional(v.string()),
     image: v.optional(v.string()),
-    email: v.optional(v.string()),
-    emailVerificationTime: v.optional(v.number()),
-    phone: v.optional(v.string()),
-    phoneVerificationTime: v.optional(v.number()),
-    isAnonymous: v.optional(v.boolean()),
 
-    plan: v.optional(
-      v.union(v.literal("free"), v.literal("plus"), v.literal("pro"))
-    ),
+    plan: v.union(v.literal("free"), v.literal("plus"), v.literal("pro")),
     /** Cached projection of the usage ledger. Never the source of truth. */
-    runsRemaining: v.optional(v.number()),
-    freeRunsUsed: v.optional(v.number()),
+    runsRemaining: v.number(),
+    freeRunsUsed: v.number(),
     razorpayCustomerId: v.optional(v.string()),
-    createdAt: v.optional(v.number()),
+    createdAt: v.number(),
     deletedAt: v.optional(v.number()),
-  }).index("email", ["email"]),
+  })
+    .index("by_clerk_id", ["clerkId"])
+    .index("by_email", ["email"]),
 
   conversations: defineTable({
     userId: v.id("users"),
@@ -128,7 +122,7 @@ const schema = defineSchema({
   contexts: defineTable({
     userId: v.id("users"),
     retailerId: v.id("retailers"),
-    /** AES-GCM encrypted envelope. Never a raw cookie jar or password. */
+    /** Encrypted envelope. Never a raw cookie jar or password. */
     providerContextId: v.string(),
     lastUsedAt: v.number(),
     expiresAt: v.optional(v.number()),

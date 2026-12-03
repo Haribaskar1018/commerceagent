@@ -30,8 +30,8 @@ export function HowItWorks() {
             <span className="text-muted-foreground">Nothing to learn.</span>
           </h2>
           <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-muted-foreground">
-            The agent is deliberately slow and visible. Speed you can't inspect
-            is just a spinner with better branding.
+            The agent is deliberately slow and visible. Speed you can&apos;t
+            inspect is just a spinner with better branding.
           </p>
         </div>
 

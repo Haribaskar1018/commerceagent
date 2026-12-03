@@ -35,7 +35,7 @@ export function Hero() {
             <Button
               size="lg"
               className="h-12 rounded-full px-6 text-[15px] font-medium"
-              render={<Link href="/signup" />}
+              render={<Link href="/sign-up" />}
             >
               Start with 5 free runs
               <ArrowRight className="ml-1.5 size-4" aria-hidden />

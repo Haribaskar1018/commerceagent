@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { Show, UserButton } from "@clerk/nextjs";
 import { Logo } from "@/components/site-logo";
 import { Button } from "@/components/ui/button";
 
@@ -8,6 +10,28 @@ const links = [
   { href: "/pricing", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
 ];
+
+function SignedOutActions() {
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="hidden h-9 rounded-full px-4 text-[13.5px] text-muted-foreground hover:text-foreground sm:inline-flex"
+        render={<Link href="/sign-in" />}
+      >
+        Sign in
+      </Button>
+      <Button
+        size="sm"
+        className="h-9 rounded-full px-4 text-[13.5px] font-medium"
+        render={<Link href="/sign-up" />}
+      >
+        Start free
+      </Button>
+    </>
+  );
+}
 
 export function SiteHeader() {
   return (
@@ -28,21 +52,19 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="hidden h-9 rounded-full px-4 text-[13.5px] text-muted-foreground hover:text-foreground sm:inline-flex"
-            render={<Link href="/login" />}
-          >
-            Sign in
-          </Button>
-          <Button
-            size="sm"
-            className="h-9 rounded-full px-4 text-[13.5px] font-medium"
-            render={<Link href="/signup" />}
-          >
-            Start free
-          </Button>
+          <Suspense fallback={<SignedOutActions />}>
+            <Show when="signed-in" fallback={<SignedOutActions />}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 rounded-full px-4 text-[13.5px] text-muted-foreground hover:text-foreground"
+                render={<Link href="/dashboard" />}
+              >
+                Dashboard
+              </Button>
+              <UserButton />
+            </Show>
+          </Suspense>
         </div>
       </div>
     </header>

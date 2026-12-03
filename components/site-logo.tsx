@@ -2,10 +2,16 @@ import Link from "next/link";
 import { cn } from "cn";
 
 /** Wordmark. A single signal dot keeps the mark monochrome otherwise. */
-export function Logo({ className }: { className?: string }) {
+export function Logo({
+  className,
+  href = "/",
+}: {
+  className?: string;
+  href?: string;
+}) {
   return (
     <Link
-      href="/"
+      href={href}
       className={cn(
         "group inline-flex items-center gap-2.5 text-[15px] font-medium tracking-tight text-foreground",
         className

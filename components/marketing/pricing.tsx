@@ -15,7 +15,7 @@ export const plans = [
       "Live view and takeover",
     ],
     cta: "Start free",
-    href: "/signup",
+    href: "/sign-up",
     highlighted: false,
   },
   {
@@ -31,7 +31,7 @@ export const plans = [
       "Conversation history",
     ],
     cta: "Buy 40 runs",
-    href: "/signup?plan=plus",
+    href: "/sign-up?plan=plus",
     highlighted: true,
   },
   {
@@ -46,7 +46,7 @@ export const plans = [
       "Priority run queue",
     ],
     cta: "Buy 150 runs",
-    href: "/signup?plan=pro",
+    href: "/sign-up?plan=pro",
     highlighted: false,
   },
 ];

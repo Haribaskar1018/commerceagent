@@ -13,7 +13,7 @@ const docs = {
       },
       {
         h: "Runs and refunds",
-        p: "A run is one delegated job. Runs are consumed when a job starts. If a run fails before returning results, it is refunded to your balance automatically. Runs do not expire.",
+        p: "A run is one delegated job. During the private beta, runs are unmetered. When paid runs open, a run will be consumed when a job starts, and a failed run will be refunded to your balance automatically. Runs do not expire.",
       },
       {
         h: "Acceptable use",

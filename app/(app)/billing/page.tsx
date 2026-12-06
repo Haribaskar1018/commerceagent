@@ -1,8 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
 import { Check, CreditCard, Sparkles } from "lucide-react";
-import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
@@ -26,37 +24,36 @@ const packs = [
 ];
 
 export default function BillingPage() {
-  const me = useQuery(api.users.me);
-
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
       <p className="text-[11.5px] tracking-[0.14em] text-subtle uppercase">
         Billing
       </p>
-      <h1 className="display mt-2 text-[2rem] text-foreground">Buy runs</h1>
+      <h1 className="display mt-2 text-[2rem] text-foreground">
+        Runs &amp; pricing
+      </h1>
       <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-        One run is one job, however many messages it takes. Runs never expire,
-        and failed runs are refunded automatically.
+        Runs are unmetered during the private beta. The packs below are the
+        planned pricing for after the beta — nothing is charged today.
       </p>
 
       <section className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-white/[0.07] bg-white/[0.015] p-5">
         <div>
           <p className="text-[11px] tracking-[0.12em] text-subtle uppercase">
-            Current balance
+            Current plan
           </p>
           <p className="mt-2 flex items-baseline gap-2">
             <span className="display text-[2.5rem] text-foreground">
-              {me?.runsRemaining ?? "—"}
+              Unmetered
             </span>
-            <span className="text-[13px] text-muted-foreground">runs</span>
           </p>
           <p className="mt-1 text-[12.5px] text-subtle">
-            Free beta · five runs included
+            Private beta · no card, no quota
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-signal/25 bg-signal/[0.06] px-3 py-1 text-[11.5px] text-signal">
           <Sparkles className="size-3" aria-hidden />
-          Nothing expires
+          Runs are free right now
         </span>
       </section>
 
@@ -77,7 +74,7 @@ export default function BillingPage() {
               </h2>
               {pack.highlighted && (
                 <span className="rounded-full bg-signal px-2 py-0.5 text-[10px] font-medium text-[#08080a]">
-                  Most bought
+                  After beta
                 </span>
               )}
             </div>

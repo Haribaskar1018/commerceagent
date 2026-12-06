@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useClerk } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
-import { ArrowUpRight, ShieldCheck, UserRound } from "lucide-react";
+import { ShieldCheck, UserRound } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 
@@ -55,23 +54,19 @@ export default function SettingsPage() {
               Free beta
             </p>
             <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
-              Five runs included. No card, no renewal.
+              Unmetered during the private beta. No card, no renewal.
             </p>
           </div>
           <div className="bg-[#0b0b0e] p-5">
             <p className="text-[11px] tracking-[0.12em] text-subtle uppercase">
-              Runs left
+              Runs
             </p>
             <p className="mt-2 text-[14px] font-medium text-foreground">
-              {me ? `${me.runsRemaining} runs` : "—"}
+              Unlimited
             </p>
-            <Link
-              href="/billing"
-              className="mt-1 inline-flex items-center gap-1 text-[12.5px] text-muted-foreground transition-colors hover:text-foreground"
-            >
-              Buy more runs
-              <ArrowUpRight className="size-3" aria-hidden />
-            </Link>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+              No quota while we are in private beta.
+            </p>
           </div>
         </div>
       </section>

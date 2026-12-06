@@ -16,7 +16,12 @@ export default function ChatPage({
 /** Reading `params` is request data, so it stays inside the Suspense boundary. */
 async function ChatRoute({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <ChatView conversationId={id} />;
+  return (
+    <ChatView
+      conversationId={id}
+      localAgent={process.env.LOCAL_AGENT === "1"}
+    />
+  );
 }
 
 function ChatViewSkeleton() {

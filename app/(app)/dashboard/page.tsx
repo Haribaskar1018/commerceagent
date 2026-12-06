@@ -97,8 +97,7 @@ export default function DashboardPage() {
         </div>
 
         <p className="mt-8 text-[12px] text-subtle">
-          A run is only charged when the agent opens a browser. Failed runs are
-          refunded.
+          Runs are unmetered during the private beta. No card required.
         </p>
       </div>
     </div>

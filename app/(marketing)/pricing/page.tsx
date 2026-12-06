@@ -7,7 +7,7 @@ import { FinalCta } from "@/components/marketing/footer";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Pay per run. ₹0 for 5 runs, ₹499 for 40, ₹1,299 for 150. Runs never expire and failed runs are refunded.",
+    "Pay per run. Free and unmetered during the private beta; ₹499 for 40 and ₹1,299 for 150 when paid packs open.",
 };
 
 export default function PricingPage() {
@@ -24,8 +24,9 @@ export default function PricingPage() {
             <span className="text-muted-foreground">to decide in ten seconds.</span>
           </h1>
           <p className="mt-5 text-[16px] leading-relaxed text-muted-foreground">
-            No subscription, no auto-renewal, no expiry. Buy runs when you need
-            them.
+            Runs are free and unmetered during the private beta. Paid packs
+            open after the beta — one run is one job, no subscription, no
+            expiry.
           </p>
         </div>
       </section>

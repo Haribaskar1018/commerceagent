@@ -34,7 +34,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
 function AppShellSkeleton() {
   return (
     <div className="flex min-h-dvh bg-background">
-      <aside className="hidden w-64 shrink-0 border-r border-white/[0.06] bg-[#0a0a0d] md:block">
+      <aside className="hidden w-64 shrink-0 border-r border-white/[0.06] bg-[#0a0a0d] lg:block">
         <div className="flex h-16 items-center px-5">
           <Logo />
         </div>

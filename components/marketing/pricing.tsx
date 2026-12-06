@@ -4,13 +4,13 @@ import { Button } from "@/components/ui/button";
 
 export const plans = [
   {
-    name: "Starter",
+    name: "Beta",
     price: "₹0",
-    cadence: "one-time",
-    runs: "5 runs",
+    cadence: "during beta",
+    runs: "Unlimited runs",
     perRun: "no card required",
     features: [
-      "5 agent runs, yours to keep",
+      "Unmetered agent runs during beta",
       "Flipkart search and compare",
       "Live view and takeover",
     ],
@@ -25,13 +25,13 @@ export const plans = [
     runs: "40 runs",
     perRun: "₹12.5 per run",
     features: [
-      "Everything in Starter",
+      "Everything in Beta",
       "40 runs, never expire",
       "Failed runs refunded",
       "Conversation history",
     ],
-    cta: "Buy 40 runs",
-    href: "/sign-up?plan=plus",
+    cta: "Join the beta",
+    href: "/sign-up",
     highlighted: true,
   },
   {
@@ -45,7 +45,7 @@ export const plans = [
       "150 runs, never expire",
       "Priority run queue",
     ],
-    cta: "Buy 150 runs",
+    cta: "Join the beta",
     href: "/sign-up?plan=pro",
     highlighted: false,
   },
@@ -66,11 +66,11 @@ export function Pricing({
             Pricing
           </p>
           <h2 className="display mt-4 text-[clamp(2rem,4.2vw,3rem)] text-foreground">
-            Pay for runs. Nothing else.
+            Free while we build.
           </h2>
           <p className="mt-4 text-[16px] leading-relaxed text-muted-foreground">
-            One run is one job, however many messages it takes. Runs never expire,
-            and a failed run is refunded automatically.
+            Runs are free and unmetered during the private beta. Paid packs open
+            after the beta — one run is one job, no subscription, no expiry.
           </p>
         </div>
       )}
@@ -88,7 +88,7 @@ export function Pricing({
           >
             {plan.highlighted && (
               <span className="absolute -top-2.5 left-7 rounded-full bg-signal px-2.5 py-0.5 text-[10.5px] font-medium text-[#08080a]">
-                Most bought
+                After beta
               </span>
             )}
 
@@ -147,8 +147,8 @@ export function Pricing({
       </div>
 
       <p className="mt-6 text-center text-[12px] text-subtle">
-        Prices in INR, inclusive of taxes. UPI, cards, and netbanking via
-        Razorpay.
+        Paid packs open after the private beta. Prices in INR, inclusive of
+        taxes.
       </p>
     </section>
   );

@@ -44,3 +44,6 @@ next-env.d.ts
 /spike/node_modules
 /spike/out
 
+
+# Local runner Chrome profile (contains Flipkart login cookies)
+.local-browser/

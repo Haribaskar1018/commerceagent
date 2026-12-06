@@ -5,6 +5,7 @@ import { Logo } from "@/components/site-logo";
 import { Button } from "@/components/ui/button";
 
 const links = [
+  { href: "/", label: "Home" },
   { href: "/#product", label: "Product" },
   { href: "/#how", label: "How it works" },
   { href: "/pricing", label: "Pricing" },
@@ -60,7 +61,7 @@ export function SiteHeader() {
                 className="h-9 rounded-full px-4 text-[13.5px] text-muted-foreground hover:text-foreground"
                 render={<Link href="/dashboard" />}
               >
-                Dashboard
+                Open agent
               </Button>
               <UserButton />
             </Show>

@@ -5,13 +5,16 @@ import { cn } from "cn";
 export function Logo({
   className,
   href = "/",
+  onClick,
 }: {
   className?: string;
   href?: string;
+  onClick?: () => void;
 }) {
   return (
     <Link
       href={href}
+      onClick={onClick}
       className={cn(
         "group inline-flex items-center gap-2.5 text-[15px] font-medium tracking-tight text-foreground",
         className

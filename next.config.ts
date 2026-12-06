@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Stagehand resolves its extension assets relative to import.meta.url; keep
+  // the Node packages external so the bundler does not try to bundle them.
+  serverExternalPackages: [
+    "@browserbasehq/stagehand",
+    "@browserbasehq/sdk",
+  ],
   cacheComponents: true,
   partialPrefetching: true,
   async redirects() {
@@ -11,14 +16,6 @@ const nextConfig: NextConfig = {
       { source: "/login", destination: "/sign-in", permanent: false },
       { source: "/signup", destination: "/sign-up", permanent: false },
     ];
-  },
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
   },
 };
 

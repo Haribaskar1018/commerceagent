@@ -41,7 +41,7 @@ const features = [
   {
     icon: ReceiptText,
     title: "Runs, not credits",
-    body: "One run is one job. Failed runs are refunded automatically. No maths, no expiring coin packs.",
+    body: "One run is one job. Runs are unmetered during the private beta. No maths, no expiring coin packs.",
     span: "md:col-span-3",
   },
 ];

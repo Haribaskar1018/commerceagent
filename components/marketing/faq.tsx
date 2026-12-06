@@ -30,7 +30,7 @@ const faqs = [
   },
   {
     q: "What if a run fails?",
-    a: "It is refunded automatically. You are charged per successful run, not per attempt — the ledger shows both the charge and the refund.",
+    a: "During the private beta, runs are unmetered — a failed run costs nothing. After the beta, failed runs will be refunded automatically.",
   },
 ];
 

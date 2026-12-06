@@ -55,7 +55,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
 
       <footer className="relative z-10 flex h-12 items-center justify-center gap-2 text-[11px] text-subtle">
         <span className="size-1.5 rounded-full bg-signal/70" aria-hidden />
-        Five free runs. No card required.
+        Unmetered during the private beta. No card required.
       </footer>
     </div>
   );

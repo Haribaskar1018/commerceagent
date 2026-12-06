@@ -16,7 +16,7 @@ export function Hero() {
         <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.03] px-3 py-1 text-[12px] text-muted-foreground">
             <span className="size-1.5 rounded-full bg-signal" aria-hidden />
-            Private beta · 5 free runs, no card
+            Private beta · unmetered runs, no card
           </span>
 
           <h1 className="display mt-7 text-[clamp(2.75rem,7.5vw,5.25rem)] text-foreground">
@@ -37,7 +37,7 @@ export function Hero() {
               className="h-12 rounded-full px-6 text-[15px] font-medium"
               render={<Link href="/sign-up" />}
             >
-              Start with 5 free runs
+              Start shopping
               <ArrowRight className="ml-1.5 size-4" aria-hidden />
             </Button>
             <Button

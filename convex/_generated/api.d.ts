@@ -8,8 +8,15 @@
  * @module
  */
 
+import type * as agent_flipkart from "../agent/flipkart.js";
+import type * as agent_llm from "../agent/llm.js";
+import type * as agent_run from "../agent/run.js";
+import type * as chat from "../chat.js";
+import type * as contexts from "../contexts.js";
 import type * as conversations from "../conversations.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as retailers from "../retailers.js";
+import type * as runs from "../runs.js";
 import type * as users from "../users.js";
 
 import type {
@@ -19,8 +26,15 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "agent/flipkart": typeof agent_flipkart;
+  "agent/llm": typeof agent_llm;
+  "agent/run": typeof agent_run;
+  chat: typeof chat;
+  contexts: typeof contexts;
   conversations: typeof conversations;
   "lib/auth": typeof lib_auth;
+  retailers: typeof retailers;
+  runs: typeof runs;
   users: typeof users;
 }>;
 

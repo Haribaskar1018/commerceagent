@@ -60,6 +60,13 @@ const schema = defineSchema({
       v.literal("failed"),
       v.literal("cancelled")
     ),
+    /**
+     * Browser runs open a real browser and cost a run. Chat runs answer from
+     * data already in the conversation (comparisons) and are always free.
+     */
+    kind: v.optional(v.union(v.literal("browser"), v.literal("chat"))),
+    /** Cloud Browserbase or Chrome on the user's own machine. */
+    runner: v.optional(v.union(v.literal("cloud"), v.literal("local"))),
     prompt: v.string(),
     startedAt: v.optional(v.number()),
     endedAt: v.optional(v.number()),
@@ -69,9 +76,16 @@ const schema = defineSchema({
     providerSessionId: v.optional(v.string()),
     /** Live-view URL is short-lived and never logged or persisted long-term. */
     liveViewUrl: v.optional(v.string()),
+    /** Billing fields. `chargedAt` never moves; `refundedAt` is idempotency. */
+    chargedAt: v.optional(v.number()),
+    refundedAt: v.optional(v.number()),
+    /** Human takeover handshake, set by the UI and polled by the run action. */
+    resumeRequestedAt: v.optional(v.number()),
+    cancelRequestedAt: v.optional(v.number()),
   })
     .index("by_conversation", ["conversationId"])
     .index("by_user", ["userId"])
+    .index("by_user_status", ["userId", "status"])
     .index("by_status", ["status"]),
 
   runSteps: defineTable({

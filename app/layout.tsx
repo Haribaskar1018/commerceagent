@@ -31,7 +31,7 @@ const clerkLocalization = {
   signUp: {
     start: {
       title: "Create your ShopAgent account",
-      subtitle: "Five free runs. No card required.",
+      subtitle: "Unmetered during the private beta. No card required.",
     },
   },
 };

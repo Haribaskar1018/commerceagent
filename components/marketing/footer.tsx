@@ -14,8 +14,8 @@ export function FinalCta() {
           <span className="text-muted-foreground">Start delegating.</span>
         </h2>
         <p className="mx-auto mt-5 max-w-md text-[15px] leading-relaxed text-muted-foreground">
-          Five runs free. No card, no subscription, no auto-renewal to cancel
-          later.
+          Unmetered during the private beta. No card, no subscription, no
+          auto-renewal to cancel later.
         </p>
         <div className="mt-8 flex justify-center">
           <Button

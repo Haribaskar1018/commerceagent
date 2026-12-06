@@ -47,8 +47,9 @@ export default function DashboardPage() {
           What should the agent find?
         </h1>
         <p className="mt-3 text-[14.5px] leading-relaxed text-muted-foreground">
-          Describe the job and the budget. It searches Flipkart in a browser you
-          can watch, and stops for you at logins.
+          Describe the job and the budget. The agent researches the four
+          strongest Flipkart options, explains the features and specs, and adds
+          its two picks to your cart.
         </p>
 
         <form

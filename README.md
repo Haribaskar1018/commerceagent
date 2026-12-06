@@ -1,6 +1,6 @@
 # CommerceAgent / ShopAgent
 
-An AI shopping agent that browses Flipkart in a real browser, compares listings, and can add an item to your cart. You watch every step and take over for login or OTP. It never checks out on its own.
+An AI shopping agent that browses Flipkart in a real browser, researches the four strongest options, explains their features and specs, recommends two, and adds both picks to your cart. You watch every step and take over for login or OTP. It never checks out on its own.
 
 ## What is in this repo
 
@@ -23,7 +23,7 @@ An AI shopping agent that browses Flipkart in a real browser, compares listings,
 - Clerk
 - Convex
 - Stagehand + Playwright
-- Optional NVIDIA NIM fallback (`meta/llama-3.3-70b-instruct`)
+- Optional NVIDIA NIM comparison and recovery paths (`nvidia/nemotron-3.5-lightning-30b-a3b`)
 
 ## Getting started
 
@@ -58,9 +58,9 @@ BROWSERBASE_REGION=ap-southeast-1
 # Local Chrome runner
 LOCAL_AGENT=1
 
-# Optional LLM fallback
+# Optional LLM comparison and recovery
 NVIDIA_API_KEY=...
-NVIDIA_MODEL=meta/llama-3.3-70b-instruct
+NVIDIA_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
 ```
 
 For cloud runs, the same secrets must be set on the Convex deployment:
@@ -79,19 +79,20 @@ The main path is DOM-first and deterministic:
 
 1. Build a Flipkart search URL from the prompt.
 2. Open the search page in a real browser.
-3. Read product cards from the DOM.
-4. Parse an optional budget, rank products with heuristics, and write a summary.
-5. If the prompt asks for a cart, open the top pick and click Add to cart.
-6. If a login wall appears, pause the run and wait for the human.
+3. Read product cards from the DOM and rank the strongest matches.
+4. Open the top four product pages and extract their highlights and specifications.
+5. Compare the four, write feature bullets and a verdict for each, and choose the two best fits.
+6. Add both picks to the cart, unless the prompt explicitly asks for research only.
+7. If a login wall appears, pause the run and wait for the human.
 
-`convex/agent/flipkart.ts` contains the prompt parsing, ranking, and summary logic. `convex/agent/run.ts` contains the shared agent loop used by both the cloud action and the local route.
+`convex/agent/flipkart.ts` contains the prompt parsing, ranking, and summary logic. `convex/agent/research.ts` turns the extracted page facts into the four-option comparison and two recommendations. `convex/agent/run.ts` contains the shared agent loop used by both the cloud action and the local route.
 
-If `NVIDIA_API_KEY` is set, Stagehand gets an NVIDIA model as an optional fallback for two recovery paths:
+If `NVIDIA_API_KEY` is set, the model phrases the comparison from the facts already read from Flipkart, so it cannot invent a specification. It is also the fallback for two recovery paths:
 
 - product extraction when the DOM returns no cards
 - add-to-cart when the direct selector click fails
 
-Without the key, the agent runs entirely on the deterministic path.
+Without the key, the agent runs on the deterministic ranking and page data.
 
 ## Local Chrome runner
 
@@ -117,4 +118,4 @@ npx convex dev --once
 
 ## Status
 
-v1 is Flipkart-only. Add-to-cart works through the local Chrome runner. Checkout is intentionally out of scope; the user reviews and pays on Flipkart.
+v1 is Flipkart-only. The local Chrome runner researches four options, recommends two, and adds both to the cart. Checkout is intentionally out of scope; the user reviews the cart and pays on Flipkart.

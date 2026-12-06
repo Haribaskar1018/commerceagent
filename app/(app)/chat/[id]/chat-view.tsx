@@ -277,7 +277,7 @@ export function ChatView({
                     Shortlist
                   </p>
                   <span className="text-[10.5px] text-subtle">
-                    {products.length} picks · live prices
+                    {products.length} researched · features + live prices
                   </span>
                 </div>
                 <div className="mt-2 space-y-2">
@@ -446,8 +446,9 @@ function EmptyConversation() {
         What should I find?
       </h2>
       <p className="mt-2 max-w-xs text-[13px] leading-relaxed text-muted-foreground">
-        I&apos;ll open Flipkart in a real browser, compare listings, and save a
-        shortlist here. Runs are unmetered during the private beta.
+        I&apos;ll open Flipkart in a real browser, research the four strongest
+        options, and put my two picks in your cart so you can choose. Runs are
+        unmetered during the private beta.
       </p>
       <div className="mt-4 flex flex-wrap justify-center gap-1.5 text-[11px] text-subtle">
         <span className="rounded-full border border-white/[0.07] px-2 py-1">

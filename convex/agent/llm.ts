@@ -7,7 +7,9 @@
  */
 
 const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
-const DEFAULT_MODEL = "meta/llama-3.3-70b-instruct";
+// `meta/llama-3.3-70b-instruct` was retired by NVIDIA in August 2026.
+// Nemotron 3.5 Lightning is fast and supports JSON mode.
+const DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 const REQUEST_TIMEOUT_MS = 60_000;
 
 type TextBlock = { type: "text"; text: string };
@@ -154,6 +156,13 @@ export function createNvidiaGenerate(options: {
       max_tokens: 4096,
       stream: false,
     };
+    if (model.includes("nemotron")) {
+      // Nemotron 3.5 is a reasoning model. Left on, it can spend the entire
+      // completion budget on hidden reasoning and return empty content. These
+      // calls are structured extraction, so skipping the reasoning pass is both
+      // faster and more reliable.
+      body.chat_template_kwargs = { enable_thinking: false };
+    }
     if (wantsJson) {
       // NVIDIA's OpenAI-compatible models vary in JSON-schema support. A plain
       // JSON mode plus the schema in the system prompt works across them; the
@@ -213,6 +222,7 @@ export function createNvidiaGenerate(options: {
 
     const payload = (await response.json()) as {
       choices?: Array<{
+        finish_reason?: string;
         message?: {
           content?: string | Array<{ text?: string }> | null;
         };
@@ -235,7 +245,11 @@ export function createNvidiaGenerate(options: {
               .trim()
           : "";
     if (!text) {
-      throw new Error("NVIDIA returned an empty completion.");
+      throw new Error(
+        `NVIDIA returned an empty completion (finish: ${
+          payload.choices?.[0]?.finish_reason ?? "unknown"
+        }).`
+      );
     }
 
     const usage = payload.usage
@@ -252,11 +266,23 @@ export function createNvidiaGenerate(options: {
       throw new Error("Stagehand requested a text generation; expected JSON.");
     }
 
+    let structuredContent: JsonValue;
+    try {
+      structuredContent = parseJson(text);
+    } catch (error) {
+      console.warn(
+        "[nvidia] unparseable JSON",
+        payload.choices?.[0]?.finish_reason,
+        text.slice(0, 500)
+      );
+      throw error;
+    }
+
     return {
       role: "assistant" as const,
       content: { type: "text" as const, text },
       outputFormat: "json_schema" as const,
-      structuredContent: parseJson(text),
+      structuredContent,
       ...(usage ? { usage } : {}),
     };
   };

@@ -75,7 +75,7 @@ export function Composer({
           placeholder={
             disabled
               ? (disabledLabel ?? "The agent is working…")
-              : "Ask for anything on Flipkart…"
+              : "Describe what you want, including your budget…"
           }
           className="max-h-32 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-[13.5px] leading-relaxed text-foreground outline-none placeholder:text-subtle disabled:cursor-not-allowed"
         />
@@ -98,7 +98,7 @@ export function Composer({
         <p className="text-[11px] text-subtle">
           {disabled && disabledLabel
             ? disabledLabel
-            : "Runs are unmetered during the private beta."}
+            : "Unmetered beta · 4-option research · top two added to your cart"}
         </p>
       </div>
     </div>

@@ -20,6 +20,13 @@ export type RankedProduct = ExtractedProduct & {
   rank: number;
   rationale: string;
   score: number;
+  /** Short, human-readable feature bullets from the product page. */
+  features?: string[];
+  /** "Name: Value" lines from the specifications panel. */
+  specs?: string[];
+  /** Raw feature/spec lines before pairing, used for the research prompt. */
+  highlights?: string[];
+  recommended?: boolean;
 };
 
 const STOP_WORDS = new Set([
@@ -28,16 +35,27 @@ const STOP_WORDS = new Set([
   "an",
   "and",
   "any",
+  "anything",
   "are",
   "as",
   "at",
   "be",
   "best",
+  "both",
   "budget",
   "buy",
   "can",
   "cart",
+  "checkout",
+  "choose",
   "compare",
+  "deep",
+  "details",
+  "do",
+  "don",
+  "doesn",
+  "explain",
+  "features",
   "find",
   "for",
   "from",
@@ -48,20 +66,36 @@ const STOP_WORDS = new Set([
   "in",
   "is",
   "it",
+  "just",
+  "list",
   "me",
   "my",
   "need",
+  "no",
+  "not",
+  "nothing",
   "of",
   "on",
+  "only",
+  "option",
+  "options",
   "or",
   "order",
+  "pick",
+  "picks",
   "please",
   "purchase",
+  "read",
   "recommend",
+  "research",
   "show",
   "some",
+  "specs",
   "the",
+  "them",
   "to",
+  "top",
+  "two",
   "under",
   "want",
   "with",
@@ -84,7 +118,7 @@ export function buildSearchQuery(prompt: string): string {
 
   const words = withoutBudget
     .split(" ")
-    .map((word) => word.replace(/^-+|-+$/g, ""))
+    .map((word) => word.replace(/^[.-]+|[.-]+$/g, ""))
     .filter((word) => word.length > 1 && !STOP_WORDS.has(word.toLowerCase()));
 
   const query = words.slice(0, 6).join(" ");
@@ -184,9 +218,20 @@ export function extractBudget(prompt: string): number | undefined {
   return Number.isFinite(value) && value >= 100 ? value : undefined;
 }
 
-/** Explicit cart intent only. Recommendations stay read-only by default. */
+/**
+ * The core workflow ends with a cart the human can review. Research-only
+ * requests opt out explicitly, so a plain "find me X" still leaves the two
+ * recommended picks in the cart for the shopper to choose from.
+ */
 export function wantsCart(prompt: string): boolean {
-  return /\b(add|buy|purchase|order|cart)\b/i.test(prompt);
+  if (
+    /\b(?:no|don'?t|do not)\s+(?:add|buy|order)\b|\bjust\s+(?:show|compare|research)\b|\bread[- ]?only\b|\bwithout\s+(?:adding|buying|ordering)\b/i.test(
+      prompt
+    )
+  ) {
+    return false;
+  }
+  return true;
 }
 
 export function rankProducts(
@@ -281,65 +326,114 @@ function formatReviews(value: number): string {
  * chat bubble and never pretends to have checked out.
  */
 export function buildSummary(options: {
-  prompt: string;
   searchQuery: string;
   budget?: number;
   totalFound: number;
   ranked: RankedProduct[];
-  cart: "added" | "failed" | "not_requested";
+  cart: {
+    requested: boolean;
+    added: string[];
+    attempted: number;
+  };
 }): string {
   const { budget, totalFound, ranked, cart, searchQuery } = options;
   if (ranked.length === 0) {
     return `I opened Flipkart and searched for “${searchQuery}”, but no product cards loaded. Nothing was added to a cart. Try a shorter query or a different budget, and the next run will retry with a fresh browser.`;
   }
 
-  const top = ranked[0];
   const overview = budget
-    ? `I compared ${totalFound} Flipkart listings for “${searchQuery}” and shortlisted ${ranked.length} at or near ${formatInr(budget)}.`
-    : `I compared ${totalFound} Flipkart listings for “${searchQuery}” and shortlisted ${ranked.length}.`;
+    ? `I compared ${totalFound} Flipkart listings for “${searchQuery}”, kept the options near ${formatInr(
+        budget
+      )}, and researched the ${ranked.length} strongest matches.`
+    : `I compared ${totalFound} Flipkart listings for “${searchQuery}” and researched the ${ranked.length} strongest matches.`;
 
-  const topLine = [
-    `${formatInr(top.price)}${
-      top.mrp && top.mrp > top.price
-        ? ` (${Math.round(((top.mrp - top.price) / top.mrp) * 100)}% off ${formatInr(top.mrp)})`
-        : ""
-    }`,
-    top.rating !== undefined
-      ? `${top.rating}★${top.reviewCount ? ` from ${formatReviews(top.reviewCount)} ratings` : ""}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const lines: string[] = [overview];
 
-  const alternatives = ranked.slice(1, 4).map((product) => {
-    const rating =
-      product.rating !== undefined ? ` · ${product.rating}★` : "";
-    return `• ${product.title} — ${formatInr(product.price)}${rating}`;
-  });
+  ranked.slice(0, 4).forEach((product, index) => {
+    const pricing = [
+      formatInr(product.price),
+      product.mrp && product.mrp > product.price
+        ? `${Math.round(
+            ((product.mrp - product.price) / product.mrp) * 100
+          )}% off ${formatInr(product.mrp)}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
-  const cartLine =
-    cart === "added"
-      ? "I added the top pick to your Flipkart cart. Review it there before checking out — I never place an order."
-      : cart === "failed"
-        ? "I couldn't add it to the cart automatically. Open the product link to add it yourself; I never place an order."
+    const proof =
+      product.rating !== undefined
+        ? `${product.rating}★${
+            product.reviewCount
+              ? ` from ${formatReviews(product.reviewCount)} ratings`
+              : ""
+          }`
         : "";
 
-  return [
-    overview,
+    lines.push(
+      "",
+      `${index + 1}. ${product.title}`,
+      `${pricing}${proof ? ` · ${proof}` : ""}`
+    );
+    if (product.rationale) lines.push(`Why: ${product.rationale}`);
+    if (product.features?.length) {
+      lines.push(`Features: ${product.features.slice(0, 5).join(" · ")}`);
+    }
+    if (product.specs?.length) {
+      const specs = product.specs.filter((spec) => spec.length <= 100);
+      if (specs.length > 0) {
+        lines.push(`Specs: ${specs.slice(0, 5).join(" · ")}`);
+      }
+    }
+  });
+
+  const marked = ranked.filter((product) => product.recommended).slice(0, 2);
+  const recommended = marked.length === 2 ? marked : ranked.slice(0, 2);
+
+  if (recommended.length > 0) {
+    lines.push("", recommended.length === 2 ? "My two picks:" : "My pick:");
+    recommended.forEach((product, index) => {
+      const label = index === 0 ? "Top pick" : "Runner-up";
+      lines.push(
+        `${label}: ${product.title} — ${
+          product.rationale ?? "Strong fit for this request."
+        }`
+      );
+    });
+  }
+
+  if (cart.requested) {
+    if (cart.added.length === 0) {
+      lines.push(
+        "",
+        "I couldn't add the picks to your cart automatically. Use the product links above to add one yourself — I never place an order."
+      );
+    } else if (cart.added.length < cart.attempted) {
+      lines.push(
+        "",
+        `I added ${cart.added.join(
+          " and "
+        )} to your Flipkart cart. The other pick didn't go through, so use its product link above. I never check out.`
+      );
+    } else {
+      lines.push(
+        "",
+        `I added ${
+          cart.added.length === 2 ? "both picks" : "the pick"
+        } to your Flipkart cart. Open your cart, keep the one you want, remove the rest, and place the order yourself — I never check out.`
+      );
+    }
+  } else {
+    lines.push(
+      "",
+      "I left your cart untouched on this run. Ask me to add the top two whenever you're ready."
+    );
+  }
+
+  lines.push(
     "",
-    `Top pick: ${top.title}`,
-    topLine,
-    top.rationale,
-    "",
-    alternatives.length > 0
-      ? `Also worth a look:\n${alternatives.join("\n")}`
-      : "",
-    cartLine,
-    "",
-    "Prices were read live from Flipkart just now. Availability can change.",
-  ]
-    .filter((line) => line !== undefined)
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+    "Prices and specs were read live from Flipkart just now. Availability and offers can change."
+  );
+
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }

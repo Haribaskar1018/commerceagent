@@ -21,6 +21,7 @@ export function ProductCard({
   total: number;
 }) {
   const rank = product.rank ?? total;
+  const recommended = product.recommended ?? rank <= 2;
   const discount =
     product.mrp && product.mrp > product.price
       ? Math.round(((product.mrp - product.price) / product.mrp) * 100)
@@ -30,7 +31,7 @@ export function ProductCard({
     <article
       className={cn(
         "rounded-xl border p-3 transition-colors",
-        rank === 1
+        recommended
           ? "border-signal/25 bg-signal/[0.035]"
           : "border-white/[0.07] bg-white/[0.02]"
       )}
@@ -57,7 +58,7 @@ export function ProductCard({
             <span
               className={cn(
                 "inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[10px] font-medium",
-                rank === 1
+                recommended
                   ? "border-signal/30 bg-signal/10 text-foreground"
                   : "border-white/[0.08] text-subtle"
               )}
@@ -70,6 +71,8 @@ export function ProductCard({
                   />
                   Top pick
                 </>
+              ) : recommended ? (
+                "Recommended"
               ) : (
                 `#${rank}`
               )}
@@ -124,6 +127,23 @@ export function ProductCard({
             <p className="mt-1.5 text-[11px] leading-relaxed text-subtle">
               {product.rationale}
             </p>
+          ) : null}
+
+          {product.features?.length ? (
+            <ul className="mt-1.5 space-y-0.5">
+              {product.features.slice(0, 4).map((feature) => (
+                <li
+                  key={feature}
+                  className="flex gap-1.5 text-[11px] leading-relaxed text-subtle"
+                >
+                  <span
+                    className="mt-[5px] size-1 shrink-0 rounded-full bg-signal/70"
+                    aria-hidden
+                  />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
           ) : null}
         </div>
       </div>

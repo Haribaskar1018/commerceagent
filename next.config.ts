@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   // Stagehand resolves its extension assets relative to import.meta.url; keep
@@ -19,4 +20,17 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  org: "psna-7e",
+  project: "web",
+
+  // Only print logs for uploading source maps in CI.
+  silent: !process.env.CI,
+
+  // Pass an auth token through the environment when uploading source maps.
+  // Without it, the build still succeeds and stack traces stay minified.
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+
+  // Upload a larger set of source maps for prettier stack traces.
+  widenClientFileUpload: true,
+});

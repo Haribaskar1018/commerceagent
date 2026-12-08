@@ -61,6 +61,9 @@ LOCAL_AGENT=1
 # Optional LLM comparison and recovery
 NVIDIA_API_KEY=...
 NVIDIA_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
+
+# Optional Sentry source map uploads (events work without it)
+SENTRY_AUTH_TOKEN=...
 ```
 
 For cloud runs, the same secrets must be set on the Convex deployment:
@@ -105,6 +108,12 @@ The local route at `app/api/local-run/route.ts`:
 - runs the same `runAgent` loop used by the cloud runner
 
 The Chrome profile is intentionally gitignored because it can contain Flipkart session cookies.
+
+## Monitoring
+
+Sentry is set up for the Next.js app through `instrumentation-client.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts` and `instrumentation.ts`. Error monitoring and tracing are on. Session Replay and User Feedback are intentionally off, and `dataCollection` is limited to structural context: prompts, cookies, headers and request bodies are not sent.
+
+Set `SENTRY_AUTH_TOKEN` in CI to upload source maps for readable stack traces. Without it, builds still succeed and traces stay minified.
 
 ## Useful commands
 

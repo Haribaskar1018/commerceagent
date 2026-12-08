@@ -1,0 +1,9 @@
+# Local-only state that must never reach Vercel.
+.next
+.local-browser
+node_modules
+tsconfig.tsbuildinfo
+.env
+.env.local
+.env.*.local
+.vercel

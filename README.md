@@ -37,6 +37,33 @@ npm run dev
 
 Open <http://localhost:3000>.
 
+## Live demo
+
+<https://shopagent-zeta.vercel.app>
+
+The deployed app always uses the cloud runner. A visitor signs up with Clerk, gets their own Browserbase context, and can watch the agent work in the live view. Research runs work without a Flipkart login; adding to a cart pauses at Flipkart's login wall so the visitor can sign in themselves.
+
+The demo runs on free tiers: Vercel Hobby, Convex Free, Clerk Hobby, and Browserbase Free. Browserbase includes **one browser hour in total** on the free plan (15 minutes per session), which is roughly 10–15 demo runs. Clerk's current instance is a development instance, so it shows a development banner and has development usage limits. Upgrade Browserbase and move Clerk to a production instance before treating the link as a public launch.
+
+## Deploying
+
+The Vercel project is connected to this GitHub repository. Pushing to `master` builds and deploys production; `npx vercel --prod` deploys the working tree from the CLI.
+
+Set these on the Vercel project (Production and Preview):
+
+```bash
+NEXT_PUBLIC_CONVEX_URL=...
+NEXT_PUBLIC_CONVEX_SITE_URL=...
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=...
+NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
+NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
+NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/
+NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/
+CLERK_SECRET_KEY=...
+```
+
+Do **not** set `LOCAL_AGENT` on Vercel: the public deployment must use Browserbase, not a Chrome window on the server. Browserbase, NVIDIA, and Clerk JWT settings stay on the Convex deployment.
+
 ## Environment
 
 Create `.env.local` with the keys for the services you are using. Never commit it.

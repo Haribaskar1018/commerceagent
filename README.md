@@ -85,12 +85,12 @@ The main path is DOM-first and deterministic:
 3. Read product cards from the DOM and rank the strongest matches.
 4. Open the top four product pages and extract their highlights and specifications.
 5. Compare the four, write feature bullets and a verdict for each, and choose the two best fits.
-6. Add both picks to the cart, unless the prompt explicitly asks for research only.
+6. Add both picks to the cart, unless the prompt explicitly asks for research only. If a listing only offers “Buy now”, leave it out of the cart, report why, and link the product instead of starting checkout.
 7. If a login wall appears, pause the run and wait for the human.
 
 `convex/agent/flipkart.ts` contains the prompt parsing, ranking, and summary logic. `convex/agent/research.ts` turns the extracted page facts into the four-option comparison and two recommendations. `convex/agent/run.ts` contains the shared agent loop used by both the cloud action and the local route.
 
-If `NVIDIA_API_KEY` is set, the model phrases the comparison from the facts already read from Flipkart, so it cannot invent a specification. It is also the fallback for two recovery paths:
+If `NVIDIA_API_KEY` is set, the model phrases the comparison from the facts already read from Flipkart, so it cannot invent a specification. Its JSON is pruned to Stagehand's schema before validation (with one corrective retry if a required field is missing). It is also the fallback for two recovery paths:
 
 - product extraction when the DOM returns no cards
 - add-to-cart when the direct selector click fails
@@ -127,4 +127,4 @@ npx convex dev --once
 
 ## Status
 
-v1 is Flipkart-only. The local Chrome runner researches four options, recommends two, and adds both to the cart. Checkout is intentionally out of scope; the user reviews the cart and pays on Flipkart.
+v1 is Flipkart-only. The local Chrome runner researches four options, recommends two, and adds both to the cart when Flipkart offers a cart action. Listings that only show “Buy now” are reported with a direct product link; the agent never clicks Buy now or checks out.

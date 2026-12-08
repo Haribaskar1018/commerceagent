@@ -321,6 +321,11 @@ function formatReviews(value: number): string {
   return String(value);
 }
 
+function joinTitles(titles: string[]) {
+  if (titles.length <= 1) return titles[0] ?? "";
+  return `${titles.slice(0, -1).join(", ")} and ${titles[titles.length - 1]}`;
+}
+
 /**
  * The assistant's answer. Plain text with line breaks: it reads well in the
  * chat bubble and never pretends to have checked out.
@@ -333,6 +338,11 @@ export function buildSummary(options: {
   cart: {
     requested: boolean;
     added: string[];
+    alreadyInCart: string[];
+    unavailable: Array<{
+      title: string;
+      reason: "buy-now-only" | "failed";
+    }>;
     attempted: number;
   };
 }): string {
@@ -403,25 +413,61 @@ export function buildSummary(options: {
   }
 
   if (cart.requested) {
-    if (cart.added.length === 0) {
-      lines.push(
-        "",
-        "I couldn't add the picks to your cart automatically. Use the product links above to add one yourself — I never place an order."
-      );
-    } else if (cart.added.length < cart.attempted) {
-      lines.push(
-        "",
-        `I added ${cart.added.join(
-          " and "
-        )} to your Flipkart cart. The other pick didn't go through, so use its product link above. I never check out.`
-      );
+    const carted = [...cart.added, ...cart.alreadyInCart];
+    const buyNowOnly = cart.unavailable
+      .filter((item) => item.reason === "buy-now-only")
+      .map((item) => item.title);
+    const failed = cart.unavailable
+      .filter((item) => item.reason === "failed")
+      .map((item) => item.title);
+
+    if (carted.length === 0) {
+      if (buyNowOnly.length > 0) {
+        lines.push(
+          "",
+          `Flipkart only offers “Buy now” for ${joinTitles(
+            buyNowOnly
+          )}, so ${
+            buyNowOnly.length === 1 ? "it can't" : "they can't"
+          } be added to a cart. Open the product ${
+            buyNowOnly.length === 1 ? "link" : "links"
+          } above to buy directly — I never place an order.`
+        );
+      } else {
+        lines.push(
+          "",
+          "I couldn't add the picks to your cart automatically. Use the product links above to add one yourself — I never place an order."
+        );
+      }
     } else {
-      lines.push(
-        "",
-        `I added ${
-          cart.added.length === 2 ? "both picks" : "the pick"
-        } to your Flipkart cart. Open your cart, keep the one you want, remove the rest, and place the order yourself — I never check out.`
-      );
+      const parts: string[] = [];
+      if (cart.added.length > 0) {
+        parts.push(`I added ${joinTitles(cart.added)} to your Flipkart cart`);
+      }
+      if (cart.alreadyInCart.length > 0) {
+        parts.push(
+          `${joinTitles(cart.alreadyInCart)} ${
+            cart.alreadyInCart.length === 1 ? "was" : "were"
+          } already in your cart`
+        );
+      }
+
+      let sentence = parts.join(", and ");
+      if (buyNowOnly.length > 0) {
+        sentence += `. Flipkart only offers “Buy now” for ${joinTitles(
+          buyNowOnly
+        )}, so ${
+          buyNowOnly.length === 1 ? "it wasn't" : "they weren't"
+        } added to the cart — use the product link above.`;
+      } else if (failed.length > 0) {
+        sentence += `. ${joinTitles(
+          failed
+        )} didn't go through — use the product link above.`;
+      } else {
+        sentence +=
+          ". Open your cart, keep the one you want, remove the rest, and place the order yourself — I never check out.";
+      }
+      lines.push("", sentence);
     }
   } else {
     lines.push(

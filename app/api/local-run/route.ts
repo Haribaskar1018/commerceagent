@@ -153,6 +153,9 @@ export async function POST(request: Request) {
         ...args,
       });
     },
+    // Leave the visible Chrome window open after a successful cart run. The
+    // shopper reviews the cart and pays there; closing it is their choice.
+    keepBrowserOpen: true,
   };
 
   // The HTTP response returns immediately so the composer is not held open for

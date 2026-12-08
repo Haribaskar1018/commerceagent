@@ -72,6 +72,8 @@ type DoneProduct = {
   recommended?: boolean;
 };
 
+type CartOutcome = "added" | "already-in-cart" | "buy-now-only" | "failed";
+
 export type Llm = { generate: ReturnType<typeof createNvidiaGenerate> } | null;
 
 /**
@@ -116,6 +118,11 @@ export type AgentDeps = {
     errorCode: string;
     message: string;
   }) => Promise<void>;
+  /**
+   * Local runs leave Chrome open after a successful finish so the shopper can
+   * review the cart and pay. Cloud runs always release the Browserbase session.
+   */
+  keepBrowserOpen?: boolean;
 };
 
 export async function runAgent(deps: AgentDeps): Promise<void> {
@@ -126,6 +133,7 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
     let stepIndex = 0;
     let browser: { close: () => Promise<void> } | null = null;
     let stagehand: Stagehand | null = null;
+    let completed = false;
 
     const step = async (
       type: StepType,
@@ -224,7 +232,9 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
       stagehand = launched.stagehand;
       const page = launched.page;
 
-      const addProductToCart = async (product: RankedProduct) => {
+      const addProductToCart = async (
+        product: RankedProduct
+      ): Promise<CartOutcome> => {
         // Flipkart queues product pages for anonymous cloud sessions, but the
         // search page still loads. Log in from there first; the persistent
         // context then carries the session into later runs.
@@ -240,7 +250,7 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
           timeout: 45_000,
         });
         await page.waitForTimeout(1800);
-        if (!(await clearBusyGate(page))) return false;
+        if (!(await clearBusyGate(page))) return "failed";
 
         // Login can redirect away from the product page. Bring the agent back
         // before trying the cart button again.
@@ -257,7 +267,16 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
 
         if (await hasLoginWall(page)) {
           await waitForHuman(page);
-          if (!(await returnToProduct())) return false;
+          if (!(await returnToProduct())) return "failed";
+        }
+
+        // Some listings only expose "Buy now". Clicking it would start
+        // checkout, which the agent must never do. Detect that shape early so
+        // the run explains it instead of waiting for a button that is absent.
+        if ((await readBuyBox(page)) === "buy-now") {
+          return (await isProductInCart(page, product))
+            ? "already-in-cart"
+            : "buy-now-only";
         }
 
         let added = await clickAddToCart(page);
@@ -266,13 +285,18 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
         }
         if (!added && (await hasLoginWall(page))) {
           await waitForHuman(page);
-          if (!(await returnToProduct())) return false;
+          if (!(await returnToProduct())) return "failed";
           added = await clickAddToCart(page);
           if (!added && llm && stagehand) {
             added = await addToCartWithLlm(stagehand, page);
           }
         }
-        return added;
+        if (added) return "added";
+
+        // The confirmation toast can be missed even when the cart did update,
+        // and a product already in the cart refuses a second add.
+        if (await isProductInCart(page, product)) return "already-in-cart";
+        return "failed";
       };
 
       await step("navigate", launched.readySummary, launchStarted);
@@ -465,6 +489,11 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
       const cart = {
         requested: wantsCart(loaded.run.prompt),
         added: [] as string[],
+        alreadyInCart: [] as string[],
+        unavailable: [] as {
+          title: string;
+          reason: "buy-now-only" | "failed";
+        }[],
         attempted: 0,
       };
 
@@ -483,14 +512,38 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
             "click",
             `Adding ${shortTitle(target.title)} to your Flipkart cart`
           );
-          const added = await addProductToCart(target);
-          if (added) cart.added.push(target.title);
-          await step(
-            "click",
-            added
-              ? `Added ${shortTitle(target.title)} to the cart`
-              : `Could not add ${shortTitle(target.title)} automatically`
-          );
+          const outcome = await addProductToCart(target);
+          if (outcome === "added") {
+            cart.added.push(target.title);
+            await step(
+              "click",
+              `Added ${shortTitle(target.title)} to the cart`
+            );
+          } else if (outcome === "already-in-cart") {
+            cart.alreadyInCart.push(target.title);
+            await step(
+              "click",
+              `${shortTitle(target.title)} is already in your cart`
+            );
+          } else if (outcome === "buy-now-only") {
+            cart.unavailable.push({
+              title: target.title,
+              reason: "buy-now-only",
+            });
+            await step(
+              "click",
+              `Flipkart only offers Buy now for ${shortTitle(target.title)}, so it can't be carted`
+            );
+          } else {
+            cart.unavailable.push({
+              title: target.title,
+              reason: "failed",
+            });
+            await step(
+              "click",
+              `Could not add ${shortTitle(target.title)} automatically`
+            );
+          }
         }
       }
 
@@ -525,6 +578,7 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
         stepCount: stepIndex,
         costEstimate: 0,
       });
+      completed = true;
     } catch (error) {
       console.error("[agent] run failed", loaded.run._id, error);
       const code = error instanceof AgentError ? error.code : "RUN_FAILED";
@@ -539,8 +593,10 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
           // The watchdog or a cancellation already closed the run.
         });
     } finally {
-      await stagehand?.close().catch(() => {});
-      await browser?.close().catch(() => {});
+      if (!(deps.keepBrowserOpen && completed)) {
+        await stagehand?.close().catch(() => {});
+        await browser?.close().catch(() => {});
+      }
     }
 }
 
@@ -877,6 +933,143 @@ async function readCartCount(page: NonNullable<Page>): Promise<number | null> {
   }
 }
 
+/**
+ * Waits for the buy box to render and reports whether it offers a cart action.
+ * A "Buy now"-only page is handled separately: the agent must never start
+ * checkout, and the model fallback would otherwise waste time looking for a
+ * button that does not exist.
+ */
+async function readBuyBox(
+  page: NonNullable<Page>
+): Promise<"cart" | "buy-now" | "none"> {
+  const deadline = Date.now() + 12_000;
+  let sawBuyNow = false;
+  while (Date.now() < deadline) {
+    try {
+      const state = await page.evaluate(() => {
+        const elements = Array.from(
+          document.querySelectorAll<HTMLElement>("button, div, span, a")
+        );
+        const hasCart = elements.some((element) => {
+          const rect = element.getBoundingClientRect();
+          return (
+            (element.children.length === 0 || element.tagName === "BUTTON") &&
+            rect.width > 0 &&
+            rect.height > 0 &&
+            /^add to cart$/i.test((element.textContent || "").trim())
+          );
+        });
+        if (hasCart) return "cart";
+        const hasBuyNow = elements.some((element) => {
+          const rect = element.getBoundingClientRect();
+          return (
+            (element.children.length === 0 || element.tagName === "BUTTON") &&
+            rect.width > 0 &&
+            rect.height > 0 &&
+            /^buy now$/i.test((element.textContent || "").trim())
+          );
+        });
+        return hasBuyNow ? "buy-now" : "none";
+      });
+      if (state === "cart") return "cart";
+      if (state === "buy-now") sawBuyNow = true;
+    } catch {
+      // A redirect between the check and the evaluate is harmless; poll again.
+    }
+    await page.waitForTimeout(500);
+  }
+  return sawBuyNow ? "buy-now" : "none";
+}
+
+/**
+ * Opens the cart and looks for this exact listing. Flipkart's cart rows expose
+ * the product title as text, not a link, so the title is the only reliable
+ * signal. A long-prefix match tolerates the short suffix Flipkart sometimes
+ * appends ("Headset") without matching unrelated recommendations.
+ */
+async function isProductInCart(
+  page: NonNullable<Page>,
+  product: RankedProduct
+) {
+  try {
+    await page.goto("https://www.flipkart.com/viewcart", {
+      waitUntil: "domcontentloaded",
+      timeout: 45_000,
+    });
+
+    const needles = cartNeedles(product.title);
+    if (needles.length === 0) return false;
+
+    // The cart shell renders before its rows. Poll instead of guessing how long
+    // the session's cart takes to hydrate.
+    const deadline = Date.now() + 10_000;
+    while (Date.now() < deadline) {
+      if (await hasLoginWall(page)) return false;
+      const found = await page.evaluate((values) => {
+        const haystack = (document.body.innerText || "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        return values.some(
+          (value) => value.length >= 24 && haystack.includes(value)
+        );
+      }, needles);
+      if (found) return true;
+      await page.waitForTimeout(500);
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/** Normalizes a title for the cart page's plain-text listing. */
+function cartNeedles(title: string) {
+  const normalize = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const full = normalize(title);
+  if (!full) return [];
+  const prefix = full.slice(0, 70).trim();
+  return prefix.length < full.length && prefix.length >= 24
+    ? [full, prefix]
+    : [full];
+}
+
+/**
+ * The confirmation toast is short-lived and the button does not always flip to
+ * "Go to cart". The header cart badge is the most reliable signal, so compare
+ * it with the count captured before the click.
+ */
+async function confirmCartChange(
+  page: NonNullable<Page>,
+  cartBefore: number | null
+) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await page.waitForTimeout(1000);
+    try {
+      const confirmed = await page.evaluate(() => {
+        const text = document.body.innerText.slice(0, 6000);
+        return /added to cart|go to cart|item added|item\(s\) added/i.test(text);
+      });
+      if (confirmed) return true;
+
+      if (cartBefore !== null) {
+        const cartAfter = await readCartCount(page);
+        if (cartAfter !== null && cartAfter > cartBefore) return true;
+      }
+    } catch {
+      // A login redirect can destroy the execution context; the caller
+      // re-checks for a login wall and returns to the product page.
+    }
+  }
+  return false;
+}
+
 async function clickAddToCart(page: NonNullable<Page>) {
   let clicked = false;
   const cartBefore = await readCartCount(page);
@@ -921,25 +1114,7 @@ async function clickAddToCart(page: NonNullable<Page>) {
   // The confirmation toast is short-lived and the button does not always flip
   // to "Go to cart". The header cart badge is the most reliable signal, so
   // compare it with the count captured before the click.
-  for (let attempt = 0; attempt < 10; attempt++) {
-    await page.waitForTimeout(1000);
-    try {
-      const confirmed = await page.evaluate(() => {
-        const text = document.body.innerText.slice(0, 6000);
-        return /added to cart|go to cart|item added|item\(s\) added/i.test(text);
-      });
-      if (confirmed) return true;
-
-      if (cartBefore !== null) {
-        const cartAfter = await readCartCount(page);
-        if (cartAfter !== null && cartAfter > cartBefore) return true;
-      }
-    } catch {
-      // A login redirect can destroy the execution context; the caller
-      // re-checks for a login wall and returns to the product page.
-    }
-  }
-  return false;
+  return await confirmCartChange(page, cartBefore);
 }
 
 /**
@@ -1009,17 +1184,22 @@ async function addToCartWithLlm(
   page: NonNullable<Page>
 ) {
   try {
+    const cartBefore = await readCartCount(page);
     const result = await stagehand.act(
       "On this Flipkart product page, click the 'Add to cart' button. Never click 'Buy now', never proceed to checkout, and never place an order. If a login or OTP dialog is blocking the page, do not attempt to sign in or enter a phone number; stop and report that login is required.",
       { timeout: LLM_TIMEOUT_MS }
     );
     if (!result.data.success) return false;
 
-    await page.waitForTimeout(2500);
-    const text = await page.evaluate(() =>
-      document.body.innerText.slice(0, 4000)
-    );
-    return /added to cart|go to cart|item added|item\(s\) added/i.test(text);
+    // Defensive check: if the model ever clicked through toward checkout, stop
+    // and let the caller report a failure instead of continuing the run there.
+    const url = await page.url();
+    if (/checkout|payment|order-confirm/i.test(url)) {
+      console.warn("[agent] LLM fallback left the product page", url);
+      return false;
+    }
+    await page.waitForTimeout(1500);
+    return await confirmCartChange(page, cartBefore);
   } catch (error) {
     console.warn("[agent] LLM add-to-cart failed", error);
     return false;

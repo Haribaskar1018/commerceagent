@@ -14,7 +14,9 @@ import {
   rankProducts,
   wantsCart,
   type ExtractedProduct,
+  type RankedProduct,
 } from "./flipkart";
+import { researchShortlist } from "./research";
 import { createNvidiaGenerate } from "./llm";
 
 /**
@@ -26,7 +28,7 @@ import { createNvidiaGenerate } from "./llm";
  * records the failure.
  */
 
-const AGENT_BUDGET_MS = 3 * 60 * 1000;
+const AGENT_BUDGET_MS = 4 * 60 * 1000;
 const TAKEOVER_BUDGET_MS = 5 * 60 * 1000;
 /** Local Chrome is on the user's desk, not a metered cloud session. */
 const LOCAL_TAKEOVER_BUDGET_MS = 10 * 60 * 1000;
@@ -65,6 +67,9 @@ type DoneProduct = {
   sponsored?: boolean;
   rank?: number;
   rationale?: string;
+  features?: string[];
+  specs?: string[];
+  recommended?: boolean;
 };
 
 export type Llm = { generate: ReturnType<typeof createNvidiaGenerate> } | null;
@@ -184,7 +189,7 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
         if (current.resumeRequestedAt) {
           await deps.endTakeover();
           await page.waitForTimeout(1200);
-          // Human time should not eat the agent's own three-minute budget.
+          // Human time should not eat the agent's own four-minute budget.
           deadline += Date.now() - takeoverStarted;
           return;
         }
@@ -218,6 +223,58 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
       browser = launched.browser;
       stagehand = launched.stagehand;
       const page = launched.page;
+
+      const addProductToCart = async (product: RankedProduct) => {
+        // Flipkart queues product pages for anonymous cloud sessions, but the
+        // search page still loads. Log in from there first; the persistent
+        // context then carries the session into later runs.
+        if (!(await isLoggedIn(page))) {
+          if (await openLogin(page)) {
+            await page.waitForTimeout(1500);
+            await waitForHuman(page);
+          }
+        }
+
+        await page.goto(product.productUrl, {
+          waitUntil: "domcontentloaded",
+          timeout: 45_000,
+        });
+        await page.waitForTimeout(1800);
+        if (!(await clearBusyGate(page))) return false;
+
+        // Login can redirect away from the product page. Bring the agent back
+        // before trying the cart button again.
+        const returnToProduct = async () => {
+          if (!(await page.url()).includes("/p/")) {
+            await page.goto(product.productUrl, {
+              waitUntil: "domcontentloaded",
+              timeout: 45_000,
+            });
+            await page.waitForTimeout(2000);
+          }
+          return await clearBusyGate(page);
+        };
+
+        if (await hasLoginWall(page)) {
+          await waitForHuman(page);
+          if (!(await returnToProduct())) return false;
+        }
+
+        let added = await clickAddToCart(page);
+        if (!added && llm && stagehand) {
+          added = await addToCartWithLlm(stagehand, page);
+        }
+        if (!added && (await hasLoginWall(page))) {
+          await waitForHuman(page);
+          if (!(await returnToProduct())) return false;
+          added = await clickAddToCart(page);
+          if (!added && llm && stagehand) {
+            added = await addToCartWithLlm(stagehand, page);
+          }
+        }
+        return added;
+      };
+
       await step("navigate", launched.readySummary, launchStarted);
       console.log("[agent] browser ready", loaded.run._id);
 
@@ -307,97 +364,148 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
         );
       }
 
-      const ranked = rankProducts(products, budget, 8, searchQuery);
-      const top = ranked[0];
+      const ranked = rankProducts(products, budget, 4, searchQuery);
 
-      let cart: "added" | "failed" | "not_requested" = "not_requested";
-      if (wantsCart(loaded.run.prompt)) {
+      // Deep research: read highlights and the specifications table from each
+      // shortlisted product page. Search cards only carry price and social
+      // proof, so this is what makes the comparison substantive.
+      await assertLive();
+      await step(
+        "extract",
+        `Opening the top ${ranked.length} listings to read features and specs`
+      );
+
+      const pageResearch = new Map<
+        string,
+        { highlights: string[]; specs: string[] }
+      >();
+      for (const product of ranked) {
         await assertLive();
-        const cartStarted = Date.now();
-        await step("click", `Opening ${top.title.slice(0, 80)}`);
-
-        // Flipkart queues product pages for anonymous cloud sessions, but the
-        // search page still loads. Log in from there first; the persistent
-        // context then carries the session into later runs.
-        if (!(await isLoggedIn(page))) {
-          if (await openLogin(page)) {
-            await page.waitForTimeout(1500);
-            await waitForHuman(page);
-          }
-        }
-
-        await page.goto(top.productUrl, {
-          waitUntil: "domcontentloaded",
-          timeout: 45_000,
-        });
-        await page.waitForTimeout(2000);
-        if (!(await clearBusyGate(page))) {
-          throw new AgentError(
-            "FLIPKART_BUSY",
-            "Flipkart queued the product page for this browser."
-          );
-        }
-
-        // Login can redirect away from the product page. Bring the agent back
-        // before trying the cart button again.
-        const returnToProduct = async () => {
-          if (!(await page.url()).includes("/p/")) {
-            await page.goto(top.productUrl, {
-              waitUntil: "domcontentloaded",
-              timeout: 45_000,
-            });
-            await page.waitForTimeout(2000);
-          }
-          if (!(await clearBusyGate(page))) {
-            throw new AgentError(
-              "FLIPKART_BUSY",
-              "Flipkart queued the product page for this browser."
-            );
-          }
-        };
-
-        if (await hasLoginWall(page)) {
-          await waitForHuman(page);
-          await returnToProduct();
-        }
-
-        let added = await clickAddToCart(page);
-        if (!added && llm && stagehand) {
-          added = await addToCartWithLlm(stagehand, page);
-        }
-        if (!added && (await hasLoginWall(page))) {
-          await waitForHuman(page);
-          await returnToProduct();
-          added = await clickAddToCart(page);
-          if (!added && llm && stagehand) {
-            added = await addToCartWithLlm(stagehand, page);
-          }
-        }
-
-        cart = added ? "added" : "failed";
+        const started = Date.now();
+        const detail = await readProductResearch(page, product);
+        pageResearch.set(product.externalId, detail);
+        const lineCount = detail.highlights.length + detail.specs.length;
         await step(
-          "click",
-          added
-            ? "Added the top pick to the Flipkart cart"
-            : "Flipkart did not expose an Add to cart button",
-          cartStarted
+          "extract",
+          lineCount > 0
+            ? `Read ${lineCount} feature/spec line${
+                lineCount === 1 ? "" : "s"
+              } for ${shortTitle(product.title)}`
+            : `No spec panel for ${shortTitle(
+                product.title
+              )}; keeping the search-page data`,
+          started
         );
       }
 
+      const withSpecs: RankedProduct[] = ranked.map((product) => {
+        const detail = pageResearch.get(product.externalId);
+        return {
+          ...product,
+          highlights: detail?.highlights ?? [],
+          specs: detail?.specs ?? [],
+        };
+      });
+
       await assertLive();
+      const compareStarted = Date.now();
+      await step("extract", "Comparing the four options against your request");
+      const research = await researchShortlist(
+        llm,
+        loaded.run.prompt,
+        withSpecs
+      );
+      await step(
+        "extract",
+        research
+          ? "Wrote features, verdicts and two recommendations"
+          : llm
+            ? "Keeping the rule-based comparison"
+            : "Model comparison is off; keeping the rule-based comparison",
+        compareStarted
+      );
+
+      const shortlist: RankedProduct[] = withSpecs.map((product) => {
+        const detail = research?.options.get(product.externalId);
+        const fallbackFeatures = Array.from(
+          new Set([...(product.highlights ?? []), ...(product.specs ?? [])])
+        );
+        return {
+          ...product,
+          features: (detail?.features.length
+            ? detail.features
+            : fallbackFeatures
+          ).slice(0, 5),
+          rationale: detail?.verdict ?? product.rationale,
+          recommended:
+            product.externalId === research?.topPickId ||
+            product.externalId === research?.runnerUpId ||
+            (!research && product.rank <= 2),
+        };
+      });
+
+      // The model's two picks should lead the list, so the badges, the numbered
+      // comparison and the cart all agree on which options are first and second.
+      const orderedShortlist: RankedProduct[] = research
+        ? [
+            ...shortlist.filter(
+              (product) => product.externalId === research.topPickId
+            ),
+            ...shortlist.filter(
+              (product) => product.externalId === research.runnerUpId
+            ),
+            ...shortlist.filter(
+              (product) =>
+                product.externalId !== research.topPickId &&
+                product.externalId !== research.runnerUpId
+            ),
+          ].map((product, index) => ({ ...product, rank: index + 1 }))
+        : shortlist;
+
+      const cart = {
+        requested: wantsCart(loaded.run.prompt),
+        added: [] as string[],
+        attempted: 0,
+      };
+
+      if (cart.requested) {
+        const marked = orderedShortlist.filter(
+          (product) => product.recommended
+        );
+        const targets = (
+          marked.length === 2 ? marked : orderedShortlist.slice(0, 2)
+        ).slice(0, 2);
+        cart.attempted = targets.length;
+
+        for (const target of targets) {
+          await assertLive();
+          await step(
+            "click",
+            `Adding ${shortTitle(target.title)} to your Flipkart cart`
+          );
+          const added = await addProductToCart(target);
+          if (added) cart.added.push(target.title);
+          await step(
+            "click",
+            added
+              ? `Added ${shortTitle(target.title)} to the cart`
+              : `Could not add ${shortTitle(target.title)} automatically`
+          );
+        }
+      }
+
       const message = buildSummary({
-        prompt: loaded.run.prompt,
         searchQuery,
         budget,
         totalFound: products.length,
-        ranked,
+        ranked: orderedShortlist,
         cart,
       });
 
       await step("done", "Run complete");
       await deps.markDone({
         retailerId,
-        products: ranked.map((product) => ({
+        products: orderedShortlist.map((product) => ({
           externalId: product.externalId,
           title: product.title,
           price: product.price,
@@ -409,6 +517,9 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
           sponsored: product.sponsored,
           rank: product.rank,
           rationale: product.rationale,
+          features: product.features,
+          specs: product.specs,
+          recommended: product.recommended,
         })),
         message,
         stepCount: stepIndex,
@@ -752,10 +863,25 @@ async function clearBusyGate(page: NonNullable<Page>) {
   return !(await isBusyGate(page));
 }
 
+async function readCartCount(page: NonNullable<Page>): Promise<number | null> {
+  try {
+    return await page.evaluate(() => {
+      const link = document.querySelector(
+        'a[title="Cart"][href*="viewcart"]'
+      );
+      const match = (link?.textContent || "").match(/\d+/);
+      return match ? Number(match[0]) : null;
+    });
+  } catch {
+    return null;
+  }
+}
+
 async function clickAddToCart(page: NonNullable<Page>) {
   let clicked = false;
+  const cartBefore = await readCartCount(page);
   // The buy box is client-rendered and can appear well after DOMContentLoaded.
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + 20_000;
   while (!clicked && Date.now() < deadline) {
     try {
       clicked = await page.evaluate(() => {
@@ -792,15 +918,28 @@ async function clickAddToCart(page: NonNullable<Page>) {
   }
   if (!clicked) return false;
 
-  await page.waitForTimeout(3000);
-  try {
-    const after = await page.evaluate(() =>
-      document.body.innerText.slice(0, 4000)
-    );
-    return /added to cart|go to cart|item added|1 item/i.test(after);
-  } catch {
-    return false;
+  // The confirmation toast is short-lived and the button does not always flip
+  // to "Go to cart". The header cart badge is the most reliable signal, so
+  // compare it with the count captured before the click.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await page.waitForTimeout(1000);
+    try {
+      const confirmed = await page.evaluate(() => {
+        const text = document.body.innerText.slice(0, 6000);
+        return /added to cart|go to cart|item added|item\(s\) added/i.test(text);
+      });
+      if (confirmed) return true;
+
+      if (cartBefore !== null) {
+        const cartAfter = await readCartCount(page);
+        if (cartAfter !== null && cartAfter > cartBefore) return true;
+      }
+    } catch {
+      // A login redirect can destroy the execution context; the caller
+      // re-checks for a login wall and returns to the product page.
+    }
   }
+  return false;
 }
 
 /**
@@ -871,7 +1010,7 @@ async function addToCartWithLlm(
 ) {
   try {
     const result = await stagehand.act(
-      "On this Flipkart product page, click the 'Add to cart' button. If a login or OTP dialog is blocking the page, do not attempt to sign in or enter a phone number; stop and report that login is required.",
+      "On this Flipkart product page, click the 'Add to cart' button. Never click 'Buy now', never proceed to checkout, and never place an order. If a login or OTP dialog is blocking the page, do not attempt to sign in or enter a phone number; stop and report that login is required.",
       { timeout: LLM_TIMEOUT_MS }
     );
     if (!result.data.success) return false;
@@ -880,7 +1019,7 @@ async function addToCartWithLlm(
     const text = await page.evaluate(() =>
       document.body.innerText.slice(0, 4000)
     );
-    return /added to cart|go to cart|item added|1 item/i.test(text);
+    return /added to cart|go to cart|item added|item\(s\) added/i.test(text);
   } catch (error) {
     console.warn("[agent] LLM add-to-cart failed", error);
     return false;
@@ -1095,6 +1234,257 @@ function normalizeProducts(
   }
 
   return Array.from(byTitle.values());
+}
+
+function shortTitle(title: string) {
+  return title.length > 54 ? `${title.slice(0, 54)}…` : title;
+}
+
+type ProductPageResearch = {
+  highlights: string[];
+  specs: string[];
+};
+
+/**
+ * Flipkart titles are written as a feature list: "TRIGGR Punkheadz Z4 with
+ * 50H Battery, Dual Pairing, 40mm Drivers, BT v6.0". When a product page is
+ * slow or queued, this keeps the comparison useful without inventing specs.
+ */
+function titleResearch(title: string): ProductPageResearch {
+  const all = title
+    .split(/[,|]/)
+    .map((part) => part.replace(/\s+/g, " ").trim())
+    .filter((part) => part.length >= 3 && part.length <= 140);
+  // The first segment is the product name, not a feature. Keep it only when the
+  // title has no feature list at all.
+  const parts = all.length > 1 ? all.slice(1) : all;
+
+  const specLike = parts.filter((part) =>
+    /\d|bluetooth|battery|driver|enc|anc|mic|pairing|gaming|noise|charge|playtime|water|resist|display|ram|storage|processor|refresh|resolution|warranty|ipx?\d/i.test(
+      part
+    )
+  );
+  const selected = cleanLines(specLike.length >= 2 ? specLike : parts, 6);
+  return { highlights: selected, specs: [] };
+}
+
+/**
+ * Reads a product page without changing the cart. The search card only has
+ * price, rating and review count; the page adds "Product highlights" and,
+ * when it renders, the specifications table.
+ *
+ * Product pages are rate-limited far more aggressively than search pages, so
+ * this is deliberately time-boxed and always falls back to the listing title.
+ */
+async function readProductResearch(
+  page: NonNullable<Page>,
+  product: RankedProduct
+): Promise<ProductPageResearch> {
+  const fallback = titleResearch(product.title);
+
+  try {
+    await page.goto(product.productUrl, {
+      waitUntil: "domcontentloaded",
+      timeout: 20_000,
+    });
+    await page.waitForTimeout(2000);
+
+    // Do not spend the run retrying Flipkart's queue page. The title already
+    // carries the headline specs.
+    if (await isBusyGate(page)) return fallback;
+
+    const body = await page
+      .evaluate(() => (document.body.innerText || "").slice(0, 6000))
+      .catch(() => "");
+    if (!/product highlights|specifications/i.test(body)) return fallback;
+
+    // The specs card starts collapsed. Clicking its pressable parent is best
+    // effort; the extraction below works with the highlights even if it fails.
+    await page
+      .evaluate(() => {
+        const leaves = Array.from(
+          document.querySelectorAll("div, span, button")
+        ).filter(
+          (element) =>
+            element.children.length === 0 &&
+            /^(show more|all details)$/i.test(
+              (element.textContent || "").trim()
+            )
+        );
+
+        for (const leaf of leaves) {
+          let card = leaf.parentElement;
+          let belongsToSpecs = false;
+          for (let depth = 0; depth < 8 && card; depth++) {
+            if (/specifications/i.test(card.textContent || "")) {
+              belongsToSpecs = true;
+              break;
+            }
+            card = card.parentElement;
+          }
+          if (!belongsToSpecs) continue;
+
+          let target = leaf as HTMLElement;
+          for (let depth = 0; depth < 6; depth++) {
+            if (
+              target.getAttribute("role") === "button" ||
+              target.hasAttribute("tabindex")
+            ) {
+              break;
+            }
+            if (!target.parentElement) break;
+            target = target.parentElement;
+          }
+          target.click();
+        }
+      })
+      .catch(() => {});
+    await page.waitForTimeout(1200);
+
+    const raw = await page.evaluate(readProductResearchInPage);
+    const highlights = cleanLines(raw.highlights, 8);
+    const specs = pairSpecs(cleanLines(raw.specs, 30));
+
+    if (highlights.length === 0 && specs.length === 0) return fallback;
+
+    return {
+      highlights: cleanLines(
+        [...highlights, ...fallback.highlights],
+        8
+      ),
+      specs: specs.length > 0 ? specs : fallback.specs,
+    };
+  } catch (error) {
+    console.warn("[agent] product research failed", product.externalId, error);
+    return fallback;
+  }
+}
+
+/**
+ * Runs inside the browser. Keep this function self-contained: Playwright
+ * serializes its source, so it cannot close over constants from this module.
+ */
+function readProductResearchInPage() {
+  const lines = (document.body.innerText || "")
+    .split(/\n+/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter((line) => line.length > 1 && line.length <= 140);
+
+  const highlights: string[] = [];
+  const specs: string[] = [];
+  let mode: "" | "highlights" | "specs" = "";
+
+  for (const line of lines) {
+    if (/^highlights$/i.test(line)) {
+      mode = "highlights";
+      continue;
+    }
+    if (/^specifications$/i.test(line)) {
+      mode = "specs";
+      continue;
+    }
+    if (
+      /^(description|ratings & reviews|questions about this product|seller|similar products|recently viewed|product details|customers also viewed|from flipkart|compare similar products)$/i.test(
+        line
+      )
+    ) {
+      mode = "";
+      continue;
+    }
+    if (!mode) continue;
+
+    if (mode === "highlights") {
+      if (highlights.length < 8) highlights.push(line);
+    } else if (specs.length < 40) {
+      specs.push(line);
+    }
+  }
+
+  return { highlights, specs };
+}
+
+const SPEC_SECTION_LABELS = new Set([
+  "general",
+  "audio features",
+  "connectivity",
+  "design",
+  "features",
+  "power",
+  "display",
+  "memory",
+  "processor",
+  "camera",
+  "warranty",
+  "dimensions",
+  "in the box",
+  "additional features",
+  "services",
+  "important note",
+  "battery",
+  "performance",
+  "storage",
+  "operating system",
+]);
+
+function cleanLines(lines: string[], limit: number) {
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const line of lines) {
+    const text = line.replace(/\s+/g, " ").trim();
+    if (text.length < 2 || text.length > 140) continue;
+    if (
+      /^(add to compare|share|wishlist|buy now|add to cart|view details|flipkart plus|assured|best seller|trending|new arrival)$/i.test(
+        text
+      )
+    ) {
+      continue;
+    }
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(text);
+    if (cleaned.length === limit) break;
+  }
+  return cleaned;
+}
+
+/**
+ * Flipkart's specs panel renders each label and value on separate lines.
+ * Pair them back into "Label: Value" strings; leave strings that already
+ * contain a colon alone.
+ */
+function pairSpecs(lines: string[]) {
+  const pairs: string[] = [];
+  let pending = "";
+
+  for (const line of lines) {
+    const text = line.trim();
+    if (!text) continue;
+    // Flipkart sometimes leaves marketing copy inside the specs card. Those
+    // paragraphs are long and end in a truncated "...more"; skip them rather
+    // than presenting prose as a specification.
+    if (text.length > 100) {
+      pending = "";
+      continue;
+    }
+    if (SPEC_SECTION_LABELS.has(text.toLowerCase().replace(/:$/, ""))) {
+      continue;
+    }
+    if (text.includes(":")) {
+      pairs.push(text);
+      pending = "";
+      continue;
+    }
+    if (pending) {
+      pairs.push(`${pending}: ${text}`);
+      pending = "";
+    } else {
+      pending = text;
+    }
+    if (pairs.length >= 12) break;
+  }
+
+  return pairs;
 }
 
 function failureMessage(code: string) {

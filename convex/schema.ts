@@ -122,6 +122,12 @@ const schema = defineSchema({
     sponsored: v.optional(v.boolean()),
     rank: v.optional(v.number()),
     rationale: v.optional(v.string()),
+    /** Short feature bullets written from the product page, not invented. */
+    features: v.optional(v.array(v.string())),
+    /** "Name: Value" lines read from the specifications panel. */
+    specs: v.optional(v.array(v.string())),
+    /** True for the two picks the agent recommends and carts. */
+    recommended: v.optional(v.boolean()),
   })
     .index("by_run", ["runId"])
     .index("by_run_rank", ["runId", "rank"]),

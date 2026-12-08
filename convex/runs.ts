@@ -11,7 +11,7 @@ import { internal } from "./_generated/api";
 import { getCurrentUser, requireUser } from "./lib/auth";
 
 /**
- * A browser run is capped at three minutes of agent work plus five minutes of
+ * A browser run is capped at four minutes of agent work plus five minutes of
  * human takeover (ten for local Chrome, which is not a metered session). The
  * takeover time is added back to the agent budget, so the watchdog needs enough
  * headroom for both windows plus cleanup.
@@ -33,6 +33,9 @@ const productValidator = v.object({
   sponsored: v.optional(v.boolean()),
   rank: v.optional(v.number()),
   rationale: v.optional(v.string()),
+  features: v.optional(v.array(v.string())),
+  specs: v.optional(v.array(v.string())),
+  recommended: v.optional(v.boolean()),
 });
 
 /**

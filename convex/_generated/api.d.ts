@@ -10,6 +10,7 @@
 
 import type * as agent_flipkart from "../agent/flipkart.js";
 import type * as agent_llm from "../agent/llm.js";
+import type * as agent_research from "../agent/research.js";
 import type * as agent_run from "../agent/run.js";
 import type * as chat from "../chat.js";
 import type * as contexts from "../contexts.js";
@@ -28,6 +29,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   "agent/flipkart": typeof agent_flipkart;
   "agent/llm": typeof agent_llm;
+  "agent/research": typeof agent_research;
   "agent/run": typeof agent_run;
   chat: typeof chat;
   contexts: typeof contexts;

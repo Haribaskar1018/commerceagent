@@ -47,3 +47,5 @@ next-env.d.ts
 
 # Local runner Chrome profile (contains Flipkart login cookies)
 .local-browser/
+.vercel
+.env*

@@ -14,6 +14,14 @@ An AI shopping agent that browses Flipkart in a real browser, researches the fou
 - **Clerk auth** — Clerk owns sign-in; Convex mirrors the user by `clerkId`.
 - **Unmetered private beta** — runs do not charge or consume a quota right now. Legacy billing fields remain for old charged runs.
 
+## Demo
+
+[![Watch the ShopAgent demo](demo/shopagent-demo-poster.png)](demo/shopagent-demo.mp4)
+
+▶ **[Watch the 65-second demo (MP4)](demo/shopagent-demo.mp4)**
+
+A short walkthrough of the live app: the landing page, the dashboard, a real Browserbase run against Flipkart, and the final four-option comparison with two picks. Recorded from <https://shopagent-zeta.vercel.app>.
+
 ## Stack
 
 - Next.js 16 (App Router, Cache Components)

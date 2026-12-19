@@ -3,6 +3,7 @@
 .local-browser
 node_modules
 tsconfig.tsbuildinfo
+demo
 .env
 .env.local
 .env.*.local

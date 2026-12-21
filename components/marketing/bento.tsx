@@ -23,7 +23,7 @@ const features = [
   {
     icon: Scale,
     title: "Comparison that explains itself",
-    body: "Six to ten real listings, ranked on price, rating, and review volume — each with one line on why it's there.",
+    body: "Four real listings researched page by page, compared side by side on specs, price and reviews — with two explained picks you can share as a read-only link.",
     span: "",
   },
   {

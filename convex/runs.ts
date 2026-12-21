@@ -36,6 +36,14 @@ const productValidator = v.object({
   features: v.optional(v.array(v.string())),
   specs: v.optional(v.array(v.string())),
   recommended: v.optional(v.boolean()),
+  cartOutcome: v.optional(
+    v.union(
+      v.literal("added"),
+      v.literal("already-in-cart"),
+      v.literal("buy-now-only"),
+      v.literal("failed")
+    )
+  ),
 });
 
 /**

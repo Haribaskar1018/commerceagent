@@ -106,6 +106,12 @@ export const remove = mutation({
         .collect();
       for (const product of products) await ctx.db.delete(product._id);
 
+      const shares = await ctx.db
+        .query("shares")
+        .withIndex("by_run", (q) => q.eq("runId", run._id))
+        .collect();
+      for (const share of shares) await ctx.db.delete(share._id);
+
       await ctx.db.delete(run._id);
     }
 

@@ -16,7 +16,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import { Composer } from "@/components/chat/composer";
 import { StepTimeline } from "@/components/chat/step-timeline";
-import { ProductCard } from "@/components/products/product-card";
+import { Shortlist } from "@/components/products/shortlist";
 import { LiveView } from "@/components/browser/live-view";
 import { cn } from "cn";
 
@@ -271,25 +271,12 @@ export function ChatView({
             ) : null}
 
             {products.length > 0 ? (
-              <div className="mt-6">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-[10.5px] font-medium tracking-[0.12em] text-subtle uppercase">
-                    Shortlist
-                  </p>
-                  <span className="text-[10.5px] text-subtle">
-                    {products.length} researched · features + live prices
-                  </span>
-                </div>
-                <div className="mt-2 space-y-2">
-                  {products.map((product) => (
-                    <ProductCard
-                      key={product._id}
-                      product={product}
-                      total={products.length}
-                    />
-                  ))}
-                </div>
-              </div>
+              <Shortlist
+                products={products}
+                runId={run?._id ?? null}
+                runStatus={run?.status ?? null}
+                shareToken={detail.shareToken}
+              />
             ) : null}
 
             <div ref={bottomRef} />

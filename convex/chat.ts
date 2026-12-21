@@ -46,6 +46,12 @@ export const detail = query({
           .order("asc")
           .collect()
       : [];
+    const share = latestRun
+      ? await ctx.db
+          .query("shares")
+          .withIndex("by_run", (q) => q.eq("runId", latestRun._id))
+          .first()
+      : null;
 
     return {
       conversation,
@@ -53,6 +59,7 @@ export const detail = query({
       latestRun,
       steps,
       products,
+      shareToken: share?.token ?? null,
       runCount: runs.length,
       runsRemaining: user.runsRemaining,
       plan: user.plan,

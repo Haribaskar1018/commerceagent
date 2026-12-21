@@ -1,17 +1,8 @@
-import { Package, Star } from "lucide-react";
+import { ChevronDown, ExternalLink, Package, Star } from "lucide-react";
 import { cn } from "cn";
 import type { Doc } from "@/convex/_generated/dataModel";
-
-const inr = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 0,
-});
-
-const compact = new Intl.NumberFormat("en-IN", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
+import { formatCompact, formatInr } from "@/lib/shortlist";
+import { CartOutcomeBadge } from "./cart-outcome-badge";
 
 export function ProductCard({
   product,
@@ -54,7 +45,7 @@ export function ProductCard({
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={cn(
                 "inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[10px] font-medium",
@@ -77,6 +68,7 @@ export function ProductCard({
                 `#${rank}`
               )}
             </span>
+            <CartOutcomeBadge outcome={product.cartOutcome} />
             {product.sponsored ? (
               <span className="rounded border border-white/[0.07] px-1 py-px text-[9.5px] text-subtle uppercase">
                 Sponsored
@@ -88,18 +80,22 @@ export function ProductCard({
             href={product.productUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-1.5 line-clamp-2 text-[12.5px] leading-snug font-medium text-foreground hover:underline"
+            className="group/link mt-1.5 flex items-start gap-1 text-[12.5px] leading-snug font-medium text-foreground hover:underline"
           >
-            {product.title}
+            <span className="line-clamp-2">{product.title}</span>
+            <ExternalLink
+              className="mt-[3px] size-3 shrink-0 text-subtle transition-colors group-hover/link:text-foreground"
+              aria-hidden
+            />
           </a>
 
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[13px] font-semibold text-foreground">
-              {inr.format(product.price)}
+              {formatInr(product.price)}
             </span>
             {product.mrp && product.mrp > product.price ? (
               <span className="text-[11px] text-subtle line-through">
-                {inr.format(product.mrp)}
+                {formatInr(product.mrp)}
               </span>
             ) : null}
             {discount ? (
@@ -116,7 +112,7 @@ export function ProductCard({
                 {product.rating}
                 {product.reviewCount ? (
                   <span className="text-subtle">
-                    ({compact.format(product.reviewCount)})
+                    ({formatCompact(product.reviewCount)})
                   </span>
                 ) : null}
               </span>
@@ -131,7 +127,7 @@ export function ProductCard({
 
           {product.features?.length ? (
             <ul className="mt-1.5 space-y-0.5">
-              {product.features.slice(0, 4).map((feature) => (
+              {product.features.slice(0, 5).map((feature) => (
                 <li
                   key={feature}
                   className="flex gap-1.5 text-[11px] leading-relaxed text-subtle"
@@ -144,6 +140,33 @@ export function ProductCard({
                 </li>
               ))}
             </ul>
+          ) : null}
+
+          {product.specs?.length ? (
+            <details className="group mt-2 rounded-lg border border-white/[0.06] bg-white/[0.015] open:bg-white/[0.025]">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-1.5 text-[10px] text-subtle transition-colors hover:text-muted-foreground [&::-webkit-details-marker]:hidden">
+                <span className="font-medium tracking-[0.1em] uppercase">
+                  Specs
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  {product.specs.length} from the product page
+                  <ChevronDown
+                    className="size-3 transition-transform group-open:rotate-180"
+                    aria-hidden
+                  />
+                </span>
+              </summary>
+              <ul className="space-y-1 border-t border-white/[0.05] px-2.5 py-2">
+                {product.specs.map((spec) => (
+                  <li
+                    key={spec}
+                    className="text-[10.5px] leading-relaxed text-subtle"
+                  >
+                    {spec}
+                  </li>
+                ))}
+              </ul>
+            </details>
           ) : null}
         </div>
       </div>

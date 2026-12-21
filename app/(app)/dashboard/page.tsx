@@ -1,11 +1,21 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation } from "convex/react";
-import { ArrowUp, Sparkles } from "lucide-react";
+import { useMutation, useQuery } from "convex/react";
+import {
+  ArrowUp,
+  ArrowUpRight,
+  History,
+  Link2,
+  Package,
+  Sparkles,
+} from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
+import { CartOutcomeBadge } from "@/components/products/cart-outcome-badge";
+import { formatInr } from "@/lib/shortlist";
 
 const suggestions = [
   "Wireless headphones under ₹2,000 with good battery",
@@ -97,10 +107,100 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        <RecentShortlists />
+
         <p className="mt-8 text-[12px] text-subtle">
           Runs are unmetered during the private beta. No card required.
         </p>
       </div>
     </div>
   );
+}
+
+function RecentShortlists() {
+  const recent = useQuery(api.dashboard.recentShortlists, {});
+
+  if (!recent || recent.length === 0) return null;
+
+  return (
+    <section aria-label="Recent shortlists" className="mt-8">
+      <div className="flex items-center justify-between gap-3">
+        <p className="inline-flex items-center gap-1.5 text-[11.5px] tracking-[0.12em] text-subtle uppercase">
+          <History className="size-3" aria-hidden />
+          Recent shortlists
+        </p>
+        <span className="text-[11px] text-subtle">
+          {recent.length === 1 ? "1 finished run" : `${recent.length} finished runs`}
+        </span>
+      </div>
+
+      <div className="mt-3 space-y-2">
+        {recent.map((item, index) => (
+          <Link
+            key={item.runId}
+            href={`/chat/${item.conversationId}`}
+            className="group flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.015] p-2.5 pr-3 transition-colors hover:border-white/12 hover:bg-white/[0.03]"
+          >
+            <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/[0.07] bg-white">
+              {item.topPick.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={item.topPick.imageUrl}
+                  alt=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="size-full object-contain"
+                />
+              ) : (
+                <Package className="size-4 text-black/30" aria-hidden />
+              )}
+            </span>
+
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1.5">
+                <span className="truncate text-[12.5px] font-medium text-foreground">
+                  {item.title}
+                </span>
+                {index === 0 ? (
+                  <span className="shrink-0 rounded-full border border-signal/25 bg-signal/[0.07] px-1.5 py-px text-[9.5px] text-foreground">
+                    Latest
+                  </span>
+                ) : null}
+                {item.shared ? (
+                  <Link2
+                    className="size-3 shrink-0 text-subtle"
+                    aria-label="Shared with a link"
+                  />
+                ) : null}
+              </span>
+              <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-subtle">
+                <span className="text-muted-foreground">
+                  {item.topPick.title}
+                </span>
+                <span className="font-medium text-foreground">
+                  {formatInr(item.topPick.price)}
+                </span>
+                <span>
+                  {item.productCount} options · {formatShortDate(item.endedAt)}
+                </span>
+                <CartOutcomeBadge outcome={item.topPick.cartOutcome} />
+              </span>
+            </span>
+
+            <ArrowUpRight
+              className="size-3.5 shrink-0 text-subtle transition-colors group-hover:text-foreground"
+              aria-hidden
+            />
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function formatShortDate(timestamp: number) {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+  }).format(timestamp);
 }

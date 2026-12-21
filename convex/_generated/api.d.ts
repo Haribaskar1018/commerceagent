@@ -15,9 +15,11 @@ import type * as agent_run from "../agent/run.js";
 import type * as chat from "../chat.js";
 import type * as contexts from "../contexts.js";
 import type * as conversations from "../conversations.js";
+import type * as dashboard from "../dashboard.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as retailers from "../retailers.js";
 import type * as runs from "../runs.js";
+import type * as shares from "../shares.js";
 import type * as users from "../users.js";
 
 import type {
@@ -34,9 +36,11 @@ declare const fullApi: ApiFromModules<{
   chat: typeof chat;
   contexts: typeof contexts;
   conversations: typeof conversations;
+  dashboard: typeof dashboard;
   "lib/auth": typeof lib_auth;
   retailers: typeof retailers;
   runs: typeof runs;
+  shares: typeof shares;
   users: typeof users;
 }>;
 

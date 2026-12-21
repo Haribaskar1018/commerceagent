@@ -12,7 +12,7 @@ const steps = [
   {
     n: "03",
     title: "Take over or take the picks",
-    body: "Hit a login wall and the agent asks for you. Otherwise you get three explained picks and a cart you can review before paying.",
+    body: "Hit a login wall and the agent asks for you. Otherwise you get four researched options, two explained picks, a shareable comparison and a cart you can review before paying.",
   },
 ];
 

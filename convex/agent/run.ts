@@ -70,6 +70,7 @@ type DoneProduct = {
   features?: string[];
   specs?: string[];
   recommended?: boolean;
+  cartOutcome?: CartOutcome;
 };
 
 type CartOutcome = "added" | "already-in-cart" | "buy-now-only" | "failed";
@@ -496,6 +497,9 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
         }[],
         attempted: 0,
       };
+      // The per-product outcome powers the cart badges on the shortlist. It is
+      // kept beside the summary so both agree on what happened to each pick.
+      const cartOutcomes = new Map<string, CartOutcome>();
 
       if (cart.requested) {
         const marked = orderedShortlist.filter(
@@ -513,6 +517,7 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
             `Adding ${shortTitle(target.title)} to your Flipkart cart`
           );
           const outcome = await addProductToCart(target);
+          cartOutcomes.set(target.externalId, outcome);
           if (outcome === "added") {
             cart.added.push(target.title);
             await step(
@@ -573,6 +578,7 @@ export async function runAgent(deps: AgentDeps): Promise<void> {
           features: product.features,
           specs: product.specs,
           recommended: product.recommended,
+          cartOutcome: cartOutcomes.get(product.externalId),
         })),
         message,
         stepCount: stepIndex,

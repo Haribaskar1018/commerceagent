@@ -26,9 +26,10 @@ export function Hero() {
           </h1>
 
           <p className="mt-6 max-w-xl text-pretty text-[17px] leading-relaxed text-muted-foreground">
-            Describe what you need. ShopAgent searches Flipkart, reads the real
-            listings, and comes back with three worth buying — while you watch
-            every click and take over when it needs you.
+            Describe what you need. ShopAgent searches Flipkart, researches
+            four real options, compares them side by side, and puts its two
+            picks in your cart — while you watch every click and take over when
+            it needs you.
           </p>
 
           <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row">

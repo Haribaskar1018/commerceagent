@@ -16,11 +16,19 @@ An AI shopping agent that browses Flipkart in a real browser, researches the fou
 
 ## Demo
 
+▶ **[Watch the 65-second screen recording (MP4)](demo/shopagent-demo.mp4)**
+
 [![Watch the ShopAgent demo](demo/shopagent-demo-poster.png)](demo/shopagent-demo.mp4)
 
-▶ **[Watch the 65-second demo (MP4)](demo/shopagent-demo.mp4)**
-
 A short walkthrough of the live app: the landing page, the dashboard, a real Browserbase run against Flipkart, and the final four-option comparison with two picks. Recorded from <https://shopagent-zeta.vercel.app>.
+
+### Screenshots
+
+| Landing page | Dashboard — describe what to buy |
+| :---: | :---: |
+| [![Landing page](demo/screenshots/01-landing.png)](demo/screenshots/01-landing.png) | [![Dashboard prompt composer](demo/screenshots/02-dashboard.png)](demo/screenshots/02-dashboard.png) |
+| **Live Browserbase run on Flipkart** | **Four researched options, two picks** |
+| [![Live Flipkart run in the browser panel](demo/screenshots/03-live-flipkart-run.png)](demo/screenshots/03-live-flipkart-run.png) | [![Shortlist with two picks](demo/screenshots/04-shortlist.png)](demo/screenshots/04-shortlist.png) |
 
 ## Stack
 
